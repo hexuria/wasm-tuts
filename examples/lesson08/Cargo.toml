@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["flow", "flow-host", "p3hello"]
+
+[workspace.dependencies]
+wit-bindgen = { version = "=0.64.1", features = ["async-spawn"] }
+wasmtime = "=51.0.1"
+wasmtime-wasi = "=51.0.1"
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt", "time", "sync"] }
+futures = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true

@@ -1,12 +1,26 @@
 # Async components in WASI 0.3
 
-> Markdown export of the interactive page at https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, rustc 1.97.1 (pinned) and rustc 1.100.1 (current stable check) on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM. The original interactive page is at https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F; host and guests are in `examples/lesson08/`.
 
 *Rust and WebAssembly, deep dive 4 of 5*
 
 Everything so far was synchronous: a call goes in, the instance is busy until the answer comes out. WASI 0.3 and component model async change that. A function can be `async` in WIT, an instance can run many calls at once, and `stream<T>` and `future<T>` cross component boundaries as values. This part checks where that actually stands, then builds and runs it.
 
-wasmtime 51.0.1 (crate and CLI), wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264, jco 1.43, rustc 1.97, guests built for wasm32-wasip2. Status checked on 2026-12-14.
+Status checked on 2026-12-14. Reproduce the main runs with:
+
+```sh
+cd examples/lesson08
+cargo build --release -p flow --target wasm32-wasip2
+cp target/wasm32-wasip2/release/flow.wasm flow.wasm
+cargo build --release -p flow-host
+./target/release/flow-host overlap
+./target/release/flow-host many 10000
+cargo build --release -p p3hello --target wasm32-wasip2
+cp target/wasm32-wasip2/release/p3hello.wasm p3hello.wasm
+wasmtime run p3hello.wasm
+```
+
+Official sources used for version-sensitive claims: the Bytecode Alliance article [WASI 0.3](https://bytecodealliance.org/articles/WASI-0.3) (`article:published_time` 2026-06-11), the component-model documentation [Running components with Wasmtime](https://component-model.bytecodealliance.org/running-components/wasmtime.html), and the docs.rs feature pages for [wasmtime 51.0.1](https://docs.rs/crate/wasmtime/51.0.1/features) and [wasmtime-wasi 51.0.1](https://docs.rs/crate/wasmtime-wasi/51.0.1/features).
 
 ## 1. Where WASI 0.3 stands
 
@@ -16,8 +30,8 @@ Short version: the spec is ratified, Wasmtime runs it by default, jco runs it, a
 |-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
 | WASI 0.3.0  | Ratified by the WASI Subgroup on June 11, 2026. Patch releases planned about every two months.                                                                                                                                                                                                   | Bytecode Alliance article "WASI 0.3" and the v0.3.0 release on the WASI repo                                       |
 | Wasmtime    | The article says Wasmtime 45 ran the release candidate and 46 ships 0.3.0 with component model async on by default. In 51.0.1, the `wasmtime` crate's default features include `component-model-async`, `wasmtime-wasi`'s defaults are `p1, p2, p3`, and the CLI runs a 0.3 guest with no flags. | The article, plus `Cargo.toml` features and runs here (lesson 7)                                                   |
-| jco         | The article says jco supports all of WASI 0.3. Its async output needs JSPI (`WebAssembly.Suspending`).                                                                                                                                                                                           | The article; jco 1.43 transpiled this page's component, but Node 22 here has no JSPI, so I couldn't run its output |
-| Rust guests | wit-bindgen 0.64 generates async bindings by default. `rustc 1.97` lists `wasm32-wasip3`, but `rustup target add` refuses it: tier 3, no prebuilt std.                                                                                                                                           | Runs here. So both guests on this page are built for `wasm32-wasip2`; their WIT functions are still async.         |
+| jco         | The article says jco supports all of WASI 0.3. Its async output needs JSPI (`WebAssembly.Suspending`).                                                                                                                                                                                           | The article; jco 1.43 transpiled this component, but Node 26.15.0 here has no JSPI (`WebAssembly.Suspending` and `WebAssembly.promising` are undefined), so I couldn't run its async output |
+| Rust guests | wit-bindgen 0.64 generates async bindings by default. The pinned `rustc 1.97.1` lists `wasm32-wasip3`, but `rustup target add` refuses it: no prebuilt std. Current stable `rustc 1.100.1` is different: it installs the target and this lesson's `p3hello` builds and runs for `wasm32-wasip3`. Thus the blanket claim "Rust has no stable wasip3 target" is false as of 2026-12-14; it is true only for the pinned 1.97.1 toolchain used to reproduce the original text.                                                                                                                                           | Runs here. So both guests on this page are built for `wasm32-wasip2`; their WIT functions are still async.         |
 
 What changed in the WASI interfaces themselves, from the article and the 0.3.0 WIT that ships inside wasmtime-wasi:
 
@@ -311,7 +325,7 @@ Then many calls. Each one is a 200 ms wait, all launched at once with `try_join_
 $ ./flow-host many 1000; ./flow-host many 10000
 1000 calls of a 200 ms wait on one instance: 206 ms
 last: #999: started at 4 ms, done at 206 ms
-10000 calls of a 200 ms wait on one instance: 266 ms
+10000 calls of a 200 ms wait on one instance: 269 ms
 last: #9999: started at 43 ms, done at 267 ms
 ```
 
@@ -320,7 +334,7 @@ last: #9999: started at 43 ms, done at 267 ms
 | 3 sync                | 901 ms    | 600 ms               |
 | 3 async               | 304 ms    | 2 ms                 |
 | 1,000 async           | 206 ms    | 4 ms                 |
-| 10,000 async          | 266 ms    | 43 ms                |
+| 10,000 async          | 269 ms    | 56 ms                |
 
 Ten thousand concurrent calls cost about 66 ms over the wait itself, mostly in starting them: the last one started 43 ms in. That's about 4 µs per call to start a task, enter the guest, lower the import, and later deliver the result, on one core.
 
@@ -531,7 +545,18 @@ $ wasm-tools component wit p3hello.wasm | grep -E "import|export"
   export wasi:cli/run@0.3.0;
 ```
 
-Wasmtime links both versions, so it runs. A host that offers only 0.3 would refuse it until there's a std built for `wasm32-wasip3`. That's the real meaning of "guest toolchains in progress" today.
+Wasmtime links both versions, so it runs. That version mixing is still useful to understand, but the final sentence in the original draft is now dated.
+
+**Addition — current stable wasip3 check.** With `rustc 1.100.1 (20ddd0171 2026-11-25)`, `rustup target add wasm32-wasip3` succeeds. Building the same `p3hello` crate with `RUSTUP_TOOLCHAIN=stable cargo build --target wasm32-wasip3 --release` produced a 134,610-byte component, and `wasmtime run target/wasm32-wasip3/release/p3hello.wasm` printed:
+
+```text
+ 102 ms  the 100 ms wait finished
+ 201 ms  the 200 ms wait finished
+ 301 ms  the 300 ms wait finished
+ 301 ms  all three done
+```
+
+Unlike the wasip2 build, its `wasm-tools component wit` output imports only WASI 0.3.0 interfaces. The pinned 1.97.1 toolchain still cannot install the target, so version-pin the tutorial or use current stable deliberately.
 
 ## 8. The callback ABI, underneath
 
@@ -670,11 +695,11 @@ A write with no pending read returns BLOCKED and copies nothing until the reader
 
 **(b)** 0.3.0 imports for what it uses, plus 0.2.9 imports from Rust's std
 
-A host with only 0.3 would refuse it. A wasip3 std isn't available through rustup yet.
+A host with only 0.3 would refuse the mixed wasip2 build. On the pinned 1.97.1 toolchain a wasip3 std is unavailable; on current stable 1.100.1 it is available and was validated.
 
 </details>
 
-**8.** 10,000 concurrent calls of a 200 ms wait on one instance took 266 ms. What's the security catch?
+**8.** 10,000 concurrent calls of a 200 ms wait on one instance took 269 ms here. What's the security catch?
 
 - (a) None
 - (b) They all share the instance's memory and state, so concurrency is only safe within one tenant
@@ -691,7 +716,7 @@ Deep dive 2's rule still applies: one store per tenant, then as much concurrency
 
 ## What I couldn't check
 
-- I couldn't run jco's async output: it needs JSPI, and the only Node here is 22, which lacks `WebAssembly.Suspending`. The lab's JavaScript host replaces it, and it only covers this guest.
+- I couldn't run jco's async output: it needs JSPI, and the Node 26.15.0 here lacks both `WebAssembly.Suspending` and `WebAssembly.promising`. The lab's JavaScript host replaces it, and it only covers this guest.
 - The status of WASI 0.3, Wasmtime 45 and 46, and jco comes from the Bytecode Alliance article and the WASI release page. What I checked myself is Wasmtime 51 and wit-bindgen 0.64.
 - Cancellation (`subtask.cancel`, dropping a stream from the host), backpressure (`backpressure.set`), `error-context`, stackful lifts and threads weren't tried.
 - Lesson 4 doesn't separate the two causes of the sync slowdown, and I didn't test mixing sync and async across the boundary.
