@@ -135,6 +135,37 @@ fn lit(s: &str) -> String {
     o
 }
 
+/// Soft-wrap terminal-output lines for print without dropping characters.
+/// Continuation lines are indented; source Markdown remains byte-exact.
+fn wrap_terminal_output(text: &str, width: usize) -> String {
+    let mut out = String::new();
+    for (n, line) in text.split('\n').enumerate() {
+        if n > 0 {
+            out.push('\n');
+        }
+        let len = line.chars().count();
+        if len <= width {
+            out.push_str(line);
+            continue;
+        }
+        let chars: Vec<char> = line.chars().collect();
+        let leading = chars.iter().take_while(|c| c.is_whitespace()).count();
+        let continuation = " ".repeat((leading + 2).min(width / 2));
+        let first = width.min(len);
+        out.extend(chars[..first].iter());
+        let mut pos = first;
+        let room = width.saturating_sub(continuation.len()).max(20);
+        while pos < len {
+            let end = (pos + room).min(len);
+            out.push('\n');
+            out.push_str(&continuation);
+            out.extend(chars[pos..end].iter());
+            pos = end;
+        }
+    }
+    out
+}
+
 fn label_part(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -394,11 +425,18 @@ impl Chapter<'_> {
                             rel_path(src.root, p)
                         ));
                     }
-                    let lang = match lang.as_str() {
-                        "" | "text" | "txt" | "console" | "output" => "none".to_string(),
-                        l => lit(l),
+                    let plain_output = matches!(lang.as_str(), "" | "text" | "txt" | "console" | "output");
+                    let lang = if plain_output {
+                        "none".to_string()
+                    } else {
+                        lit(&lang)
                     };
-                    out!().push_str(&format!("#codeblock({lang}, {})\n\n", lit(text)));
+                    let text = if plain_output {
+                        wrap_terminal_output(text, 92)
+                    } else {
+                        text.to_string()
+                    };
+                    out!().push_str(&format!("#codeblock({lang}, {})\n\n", lit(&text)));
                 }
                 Event::Start(Tag::List(start)) => {
                     lists.push(start.is_some());
