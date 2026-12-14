@@ -203,7 +203,7 @@ fn link_target(label: &str, fallback: &str) -> String {
 }
 
 fn pin_commit_links(src: &str, commit: &str) -> String {
-    if commit.is_empty() {
+    if commit.is_empty() || commit == "unknown" {
         return src.to_string();
     }
     src.replace(
