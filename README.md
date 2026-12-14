@@ -1,28 +1,78 @@
 # Rust and WebAssembly, a hands-on course
 
-A validated, runnable course on WebAssembly from a Rust developer's point of view: from hand-built modules and linear memory, through wasm-bindgen and the component model, to embedding Wasmtime and running it in production. This branch rewrites the original interactive export against real tool output and includes the complete examples used for validation.
+A validated, runnable course on WebAssembly from a Rust developer's point of view: from hand-built modules and linear memory, through wasm-bindgen and the component model, to embedding Wasmtime and running it in production.
 
-Each lesson below keeps the original teaching order and quiz questions, but version-sensitive claims, byte sizes, command output and quiz answers were checked against real runs. Where an interactive browser lab cannot be represented in markdown, the lesson links to a runnable replacement under `examples/`. Corrections and additions are marked in the text. See [VALIDATION.md](VALIDATION.md) for the claim-by-claim evidence table, exact versions, fixes and unverified items.
+The course follows the lesson structure used by [rust-tuts](https://github.com/hexuria/rust-tuts): every lesson has a `primer.md` for the mental model and a `README.md` for the validated lesson. The runnable evidence is colocated with each lesson in complete multi-crate workspaces, rather than being forced into single exercise crates.
 
-## Lessons, in order
+Every version-sensitive claim, byte size, command output and quiz answer was checked against real runs. See [VALIDATION.md](VALIDATION.md) for the claim-by-claim evidence table, exact versions, fixes and unverified items.
 
-| # | Lesson | What it covers | Live page |
-|---|--------|----------------|-----------|
-| 1 | [WebAssembly in Rust, from zero](01-rust-webassembly-basics.md) | What wasm is, Rust's wasm targets, a module with no helpers, the binary byte by byte, linear memory, wasm-bindgen, WASI and components | [open](https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ) |
-| 2 | [WebAssembly, hands on](02-webassembly-hands-on.md) | The stack machine, a module byte by byte, imports and exports, linear memory | [open](https://claude.ai/artifact/8Fsw3vsAkm1nQ2jwoBywLU) |
-| 3 | [Rust and wasm, part two: crossing the boundary](03-rust-and-wasm-part-two.md) | wasm-bindgen glue traced, types, exported structs and ownership, errors versus panics, calling JS; WIT, building components, the canonical ABI | [open](https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd) |
-| 4 | [Rust and wasm, part three: components that meet the world](04-rust-and-wasm-part-three.md) | Worlds with imports, imports in the ABI, `wac plug` and shared-nothing composition, a `wasi:http` handler on `wasmtime serve` | [open](https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS) |
-| 5 | [Deep dive 1: Embedding Wasmtime in Rust](05-deep-dive-1-embedding-wasmtime.md) | Engine, Component, Linker, Store; `bindgen!` output; host resources and `ResourceTable`; two handle tables; traps versus WIT errors; WASI grants; calling without `bindgen!` | [open](https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx) |
-| 6 | [Deep dive 2: Multi-tenant hardening](06-deep-dive-2-multi-tenant-hardening.md) | Fuel, epochs and deadlines, `ResourceLimiter`, table and stack caps, the pooling allocator, one store per tenant | [open](https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4) |
-| 7 | [Deep dive 3: Cold start and scale](07-deep-dive-3-cold-start-and-scale.md) | Where start-up time goes, precompiling, `InstancePre`, Wizer snapshots, memory images and copy-on-write, fresh versus reused instances, scaling across threads | [open](https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi) |
-| 8 | [Deep dive 4: Async components in WASI 0.3](08-deep-dive-4-async-components-wasi-0-3.md) | Where WASI 0.3 stands, async in WIT and the guest, the host side with `Accessor`, many calls on one instance, streams and futures, a real WASI 0.3 guest, the callback ABI traced | [open](https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F) |
-| 9 | [Deep dive 5: WIT API design](09-deep-dive-5-wit-api-design.md) | How Wasmtime matches package versions, what breaks whatever the version says, `@since` and `@unstable`, checking a component in CI, own and borrow resources, designing for change | [open](https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95) |
-
-## Reproduce
+## Quick start
 
 ```sh
+# Install the pinned Rust, Node, WASI and component-model toolchain.
 ./scripts/setup.sh
+
+# Build and run every validated example.
 ./scripts/validate-examples.sh
+
+# Build every PDF (lesson PDFs, two part PDFs and the complete book).
+cargo xtask book
 ```
 
-`setup.sh` installs the pinned toolchain: rustc 1.97.1 (edition 2024), wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, Node 26.15.0, wac 0.12.1, wasm-opt/binaryen 134.a and Wasmtime 51.0.1. `validate-examples.sh` builds and runs every example in `examples/lesson01` through `examples/lesson09`. GitHub Actions runs both commands. A Devin repository blueprint also runs `scripts/setup.sh` so future Devin sessions start with the same toolchain.
+## How a lesson works
+
+```text
+course/<part>/<lesson>/
+├── primer.md       read first: the big picture and mental model
+├── README.md       the validated lesson: commands, outputs, quizzes and gotchas
+├── Cargo.toml      present in lessons backed by one Rust workspace
+├── <guests/hosts>  runnable guest, host, WIT, WAT and validation projects
+└── scripts/        Node/browser-equivalent checks where a lesson has them
+```
+
+The runnable projects live directly in each lesson directory. Some early lessons are collections of small crates; later lessons have a Cargo workspace at the lesson root. Read the primer first, then the lesson, and run the commands as you go. Quiz answers are folded in the Markdown and collected at the end of each PDF chapter.
+
+## Learning path
+
+### [Part 1: Rust and WebAssembly](course/01-rust-and-webassembly/README.md)
+
+| # | Lesson | Examples |
+|---|---|---|
+| 1 | [WebAssembly in Rust, from zero](course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero/README.md) | `course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero` |
+| 2 | [WebAssembly, hands on](course/01-rust-and-webassembly/02-webassembly-hands-on/README.md) | `course/01-rust-and-webassembly/02-webassembly-hands-on` |
+| 3 | [Crossing the boundary, for real](course/01-rust-and-webassembly/03-crossing-the-boundary/README.md) | `course/01-rust-and-webassembly/03-crossing-the-boundary` |
+| 4 | [Components that meet the world](course/01-rust-and-webassembly/04-components-that-meet-the-world/README.md) | `course/01-rust-and-webassembly/04-components-that-meet-the-world` |
+
+### [Part 2: Wasmtime deep dives](course/02-wasmtime-deep-dives/README.md)
+
+| # | Lesson | Examples |
+|---|---|---|
+| 1 | [Embedding Wasmtime in Rust](course/02-wasmtime-deep-dives/01-embedding-wasmtime/README.md) | `course/02-wasmtime-deep-dives/01-embedding-wasmtime` |
+| 2 | [Multi-tenant hardening](course/02-wasmtime-deep-dives/02-multi-tenant-hardening/README.md) | `course/02-wasmtime-deep-dives/02-multi-tenant-hardening` |
+| 3 | [Cold start and scale](course/02-wasmtime-deep-dives/03-cold-start-and-scale/README.md) | `course/02-wasmtime-deep-dives/03-cold-start-and-scale` |
+| 4 | [Async components in WASI 0.3](course/02-wasmtime-deep-dives/04-async-components-wasi-0-3/README.md) | `course/02-wasmtime-deep-dives/04-async-components-wasi-0-3` |
+| 5 | [WIT API design](course/02-wasmtime-deep-dives/05-wit-api-design/README.md) | `course/02-wasmtime-deep-dives/05-wit-api-design` |
+
+## PDF books
+
+The course is typeset with Typst, using the same PDF architecture as rust-tuts:
+
+```sh
+cargo xtask book                                         # all PDFs into target/book/pdf/
+cargo xtask book course/02-wasmtime-deep-dives/03-cold-start-and-scale   # one lesson
+cargo xtask book --no-pdf                                # only generated Typst sources
+```
+
+CI uploads the PDFs as the `wasm-tuts-pdfs` artifact. Tag releases starting with `v` build and attach them to GitHub Releases; see [book/README.md](book/README.md).
+
+## Commands
+
+| What | Command |
+|---|---|
+| Install the pinned wasm toolchain | `./scripts/setup.sh` |
+| Build and run every example | `./scripts/validate-examples.sh` |
+| Build all PDF books | `cargo xtask book` |
+| Build one lesson PDF | `cargo xtask book course/<part>/<lesson>` |
+| Generate Typst without compiling PDFs | `cargo xtask book --no-pdf` |
+
+`setup.sh` installs rustc 1.97.1, wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, Node 26.15.0, wac 0.12.1, wasm-opt/binaryen 134.a, Wasmtime 51.0.1 and Typst 0.15.1. GitHub Actions runs the validation script and builds the PDFs. A Devin repository blueprint also runs `scripts/setup.sh` so future sessions start with the same toolchain.

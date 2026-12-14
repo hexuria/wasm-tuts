@@ -1,6 +1,6 @@
 # WebAssembly in Rust, from zero
 
-> Grounded rewrite, validated on 2026-12-14 with the pinned toolchain in `scripts/setup.sh` (Ubuntu 22.04 x86_64, rustc 1.97.1, wasm-bindgen 0.2.130, Wasmtime 51.0.1). The original interactive page is at https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ; every lab below has a runnable CLI or Node equivalent under `examples/lesson01/`.
+> Grounded rewrite, validated on 2026-12-14 with the pinned toolchain in `scripts/setup.sh` (Ubuntu 22.04 x86_64, rustc 1.97.1, wasm-bindgen 0.2.130, Wasmtime 51.0.1). The original interactive page is at https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ; every lab below has a runnable CLI or Node equivalent under `course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero/`.
 
 *A hands-on primer*
 
@@ -9,7 +9,7 @@ Seven short lessons. Each one has code you can copy and run.
 **Reproduce the real outputs:**
 
 ```sh
-cd examples/lesson01
+cd course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero
 cargo build --manifest-path add/Cargo.toml --target wasm32-unknown-unknown --release
 cargo build --manifest-path memory/Cargo.toml --target wasm32-unknown-unknown --release
 node scripts/validate.mjs
@@ -110,7 +110,7 @@ console.log(instance.exports.add(2, 3)); // 5
 
 ## 4. Inside the binary
 
-The hand-assembled `add` module below is 41 bytes. Do not confuse it with the Rust release build: `examples/lesson01/add/target/wasm32-unknown-unknown/release/hello_wasm.wasm` is 356 bytes because it also carries a memory, a stack-pointer global and Rust's metadata. Tap any byte of the 41-byte minimal encoding to see which section it belongs to and what it means.
+The hand-assembled `add` module below is 41 bytes. Do not confuse it with the Rust release build: `course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero/add/target/wasm32-unknown-unknown/release/hello_wasm.wasm` is 356 bytes because it also carries a memory, a stack-pointer global and Rust's metadata. Tap any byte of the 41-byte minimal encoding to see which section it belongs to and what it means.
 
 ```text
 00 61 73 6d 01 00 00 00 01 07 01 60 02 7f 7f 01 7f 03 02 01 00 07 07 01 03 61 64 64 00 00 0a 09 01 07 00 20 00 20 01 6a 0b

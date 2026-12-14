@@ -14,6 +14,7 @@ WASMTIME_VERSION="${WASMTIME_VERSION:-51.0.1}"
 WAC_VERSION="${WAC_VERSION:-0.12.1}"
 BINARYEN_VERSION="${BINARYEN_VERSION:-134.a}"
 JCO_VERSION="${JCO_VERSION:-1.43.0}"
+TYPST_VERSION="${TYPST_VERSION:-0.15.1}"
 
 if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
   echo "setup.sh currently supports Ubuntu Linux x86_64" >&2
@@ -95,6 +96,9 @@ install_tar \
 install_tar \
   "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz" \
   tar.gz "$OPT/binaryen"
+install_tar \
+  "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
+  tar.xz "$OPT/typst"
 
 WAC_URL="https://github.com/bytecodealliance/wac/releases/download/v${WAC_VERSION}/wac-cli-x86_64-unknown-linux-musl"
 if [[ ! -f "$OPT/.wac-source" ]] || [[ "$(cat "$OPT/.wac-source" 2>/dev/null || true)" != "$WAC_URL" ]]; then
@@ -123,6 +127,7 @@ done
 # wac and several archives install their executable at the root of their directory.
 [[ -x "$OPT/wac" ]] && "${SUDO[@]}" ln -sf "$OPT/wac" /usr/local/bin/wac
 [[ -x "$OPT/binaryen/bin/wasm-opt" ]] && "${SUDO[@]}" ln -sf "$OPT/binaryen/bin/wasm-opt" /usr/local/bin/wasm-opt
+[[ -x "$OPT/typst/typst" ]] && "${SUDO[@]}" ln -sf "$OPT/typst/typst" /usr/local/bin/typst
 "${SUDO[@]}" ln -sf "$NODE_OPT/bin/node" /usr/local/bin/node
 "${SUDO[@]}" ln -sf "$NODE_OPT/bin/npm" /usr/local/bin/npm
 "${SUDO[@]}" ln -sf "$NODE_OPT/bin/npx" /usr/local/bin/npx
@@ -146,6 +151,7 @@ printf 'wit-bindgen: '; wit-bindgen --version
 printf 'wasmtime: '; wasmtime --version
 printf 'wac: '; wac --version
 printf 'wasm-opt: '; wasm-opt --version
+printf 'typst: '; typst --version
 if wasmtime wizer --help >/dev/null 2>&1; then
   echo "wasmtime wizer: present (subcommand of wasmtime ${WASMTIME_VERSION}; no separate version flag)"
 else

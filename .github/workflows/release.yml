@@ -1,0 +1,58 @@
+name: Release
+
+# Pushing a tag such as v1.0.0 builds every PDF from that commit and publishes
+# them on the GitHub Releases page. Release notes come from
+# book/releases/<tag>.md when that file exists.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the PDF books
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Cargo and xtask artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/debug
+          key: wasm-tuts-book-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'xtask/Cargo.toml', 'rust-toolchain.toml') }}
+          restore-keys: wasm-tuts-book-${{ runner.os }}-
+
+      - name: Install the pinned toolchain
+        run: ./scripts/setup.sh
+
+      - name: Build every PDF
+        run: typst --version && cargo xtask book
+
+      - name: Collect the release files
+        run: sh book/release-assets.sh
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          src="book/releases/${TAG}.md"
+          notes="$RUNNER_TEMP/notes.md"
+          title="WebAssembly in Rust, Validated ${TAG}"
+          if [ -f "$src" ]; then
+            title=$(sed -n '1s/^# //p' "$src")
+            tail -n +2 "$src" > "$notes"
+          else
+            echo "PDF books built from commit ${GITHUB_SHA}." > "$notes"
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" target/book/release/* --clobber
+          else
+            gh release create "$TAG" target/book/release/* --title "$title" --notes-file "$notes" --verify-tag
+          fi

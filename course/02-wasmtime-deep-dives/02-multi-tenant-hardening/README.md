@@ -1,6 +1,6 @@
 # Multi-tenant hardening
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `examples/lesson06/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `course/02-wasmtime-deep-dives/02-multi-tenant-hardening/`.
 
 *Rust and WebAssembly, deep dive 2 of 5*
 
@@ -26,7 +26,7 @@ The guest is one Rust component with an event for each misbehaviour (`work N`, `
 Build the exact binaries:
 
 ```sh
-cd examples/lesson06
+cd course/02-wasmtime-deep-dives/02-multi-tenant-hardening
 cargo build --release -p tenant --target wasm32-wasip2
 cp target/wasm32-wasip2/release/tenant.wasm tenant.wasm
 cargo build --release -p tenant-host

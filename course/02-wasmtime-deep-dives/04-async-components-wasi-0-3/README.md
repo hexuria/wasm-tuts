@@ -1,6 +1,6 @@
 # Async components in WASI 0.3
 
-> Grounded rewrite, validated on 2026-12-14 with wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, rustc 1.97.1 (pinned) and rustc 1.100.1 (current stable check) on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM. The original interactive page is at https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F; host and guests are in `examples/lesson08/`.
+> Grounded rewrite, validated on 2026-12-14 with wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, rustc 1.97.1 (pinned) and rustc 1.100.1 (current stable check) on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM. The original interactive page is at https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F; host and guests are in `course/02-wasmtime-deep-dives/04-async-components-wasi-0-3/`.
 
 *Rust and WebAssembly, deep dive 4 of 5*
 
@@ -9,7 +9,7 @@ Everything so far was synchronous: a call goes in, the instance is busy until th
 Status checked on 2026-12-14. Reproduce the main runs with:
 
 ```sh
-cd examples/lesson08
+cd course/02-wasmtime-deep-dives/04-async-components-wasi-0-3
 cargo build --release -p flow --target wasm32-wasip2
 cp target/wasm32-wasip2/release/flow.wasm flow.wasm
 cargo build --release -p flow-host
