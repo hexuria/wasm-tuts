@@ -4,3 +4,5 @@ examples/**/pkg/
 examples/**/*.wasm
 examples/**/*.cwasm
 examples/**/tenants/
+
+examples/**/out/
