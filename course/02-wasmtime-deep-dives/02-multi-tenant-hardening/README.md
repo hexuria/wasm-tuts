@@ -240,6 +240,8 @@ pooling  20000 store+instantiate: 21.98µs each
 
 On this VM the results were repeatable rather than noisy: fuel cost about 5% on this tight integer loop, epochs were within measurement noise, and pooling instantiation was faster than on-demand instantiation (about 22 versus 24 µs; one on-demand run rose to 30 µs). That still isn't a general result: checks sit at loop heads and function entries, so code with many short loops or small calls can pay more. Measure your own workload on your own hardware before choosing on cost.
 
+**Addition — a second machine disagrees on cost.** A second validation run used a 4-vCPU Firecracker VM whose CPU reports as `Intel(R) Xeon(R) Processor @ 2.10GHz` (family 6, model 207) on Linux 6.18. The same command, three times, gave no-interruption 73.44 / 86.99 / 89.07 ms, fuel 73.17 / 73.70 / 74.07 ms and epoch 74.06 / 77.80 / 83.30 ms. Fuel did not cost 5% there; it was within the noise of the baseline, and the baseline itself moved by 20%. Instantiation was also mixed: pooling 13.51 / 14.50 / 14.21 µs against on-demand 17.08 / 13.24 / 13.24 µs. So treat the overhead of fuel and epochs as small and workload-specific, and treat pooling's advantage as something to measure, not assume.
+
 Choose by what you need to express. Fuel when you need determinism: metering, billing, or a limit that gives the same answer on every machine. Epochs when you need wall-clock deadlines, and when one ticker thread should govern thousands of stores cheaply. You can enable both: fuel for the per-request quota, epochs as the backstop.
 
 ## Part B: space
@@ -642,7 +644,7 @@ After any trap the instance can't be entered again. Dropping the store frees eve
 
 ## What I couldn't check
 
-- The benchmark ran on one shared 32-vCPU VM. Fuel overhead was repeatable there (about 5% for that one loop), but do not generalize either the percentage or the instantiation timings without measuring your own workload and hardware.
+- The benchmark ran on one shared 32-vCPU VM. Fuel overhead was repeatable there (about 5% for that one loop), but do not generalize either the percentage or the instantiation timings without measuring your own workload and hardware. A second 4-vCPU VM measured no fuel overhead at all for the same loop (see the addition in section 3).
 - I didn't test Spectre mitigations, guard page settings or memory protection keys in the pooling allocator. They're further hardening options, documented in `Config` and `PoolingAllocationConfig`.
 - The claim that fuel costs about one unit per wasm operator comes from Wasmtime's documentation; what I measured is convergence to 17 units per loop round for large inputs, plus fixed per-call overhead.
 - I ran the lab in Node, not in a browser. The watchdog numbers you see there depend on your browser and machine.
