@@ -6,7 +6,7 @@ Date: 2026-12-14. Every result below comes from a command run in this repository
 
 Validation machine: Ubuntu 22.04 x86_64 Linux 6.8.0-1061-aws, 32 vCPUs (`Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz`), 125 GiB RAM. Timings are hardware-specific.
 
-The reproducible pinned environment is installed by `scripts/setup.sh`:
+The reproducible pinned environment is installed by `scripts/setup.sh`. It explicitly installs `python3` as well as the compiler/system packages because the lesson 04 HTTP assertions use Python:
 
 | Tool | Exact version or result |
 |---|---|
