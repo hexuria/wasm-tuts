@@ -1,0 +1,25 @@
+package demo:visits@0.1.0;
+
+interface store {
+  get: func(key: string) -> option<u64>;
+  set: func(key: string, value: u64);
+  keys: func() -> list<string>;
+}
+
+interface counter {
+  hit: func(path: string) -> u64;
+  top: func(n: u32) -> list<tuple<string, u64>>;
+}
+
+world app {
+  import store;
+  export counter;
+}
+
+world memstore {
+  export store;
+}
+
+world web-imports {
+  import counter;
+}

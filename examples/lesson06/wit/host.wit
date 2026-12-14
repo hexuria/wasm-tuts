@@ -1,0 +1,35 @@
+package demo:host@0.1.0;
+
+/// Logging the host provides. Plain functions, no state on the guest side.
+interface logging {
+  enum level { debug, info, warn, error }
+  log: func(level: level, msg: string);
+}
+
+/// Storage the host owns. The guest only ever holds handles.
+interface kv {
+  variant error {
+    no-such-bucket(string),
+    quota-exceeded(u64),
+  }
+
+  resource bucket {
+    /// Open a bucket the host has provisioned for this plugin.
+    open: static func(name: string) -> result<bucket, error>;
+    get: func(key: string) -> option<list<u8>>;
+    set: func(key: string, value: list<u8>) -> result<_, error>;
+    keys: func() -> list<string>;
+  }
+}
+
+/// What a plugin exports.
+interface plugin {
+  /// Handle one event and say what happened.
+  handle: func(event: string) -> result<string, string>;
+}
+
+world plugin-world {
+  import logging;
+  import kv;
+  export plugin;
+}

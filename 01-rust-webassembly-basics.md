@@ -1,10 +1,26 @@
 # WebAssembly in Rust, from zero
 
-> Markdown export of the interactive page at https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with the pinned toolchain in `scripts/setup.sh` (Ubuntu 22.04 x86_64, rustc 1.97.1, wasm-bindgen 0.2.130, Wasmtime 51.0.1). The original interactive page is at https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ; every lab below has a runnable CLI or Node equivalent under `examples/lesson01/`.
 
 *A hands-on primer*
 
-Seven short lessons. Each one has code you can copy, and the page runs a real WebAssembly module in your browser so you can poke at it.
+Seven short lessons. Each one has code you can copy and run.
+
+**Reproduce the real outputs:**
+
+```sh
+cd examples/lesson01
+cargo build --manifest-path add/Cargo.toml --target wasm32-unknown-unknown --release
+cargo build --manifest-path memory/Cargo.toml --target wasm32-unknown-unknown --release
+node scripts/validate.mjs
+cargo build --manifest-path bindgen/Cargo.toml --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir bindgen/pkg bindgen/target/wasm32-unknown-unknown/release/hello_bindgen.wasm
+node scripts/validate-bindgen.mjs
+cargo build --manifest-path wasi/Cargo.toml --target wasm32-wasip2 --release
+wasmtime run wasi/target/wasm32-wasip2/release/hello.wasm Yuri
+```
+
+The validation run here printed `add.wasm bytes=356`, `add(2147483647,1)=-2147483648`, `memory.wasm bytes=23099`, `count_vowels(WebAssembly)=3`, `generated_bytes=25317`, and `hello, Yuri from a component`.
 
 ## 1. What WebAssembly actually is
 
@@ -94,7 +110,7 @@ console.log(instance.exports.add(2, 3)); // 5
 
 ## 4. Inside the binary
 
-The whole `add` module is 41 bytes. Tap any byte to see which section it belongs to and what it means.
+The hand-assembled `add` module below is 41 bytes. Do not confuse it with the Rust release build: `examples/lesson01/add/target/wasm32-unknown-unknown/release/hello_wasm.wasm` is 356 bytes because it also carries a memory, a stack-pointer global and Rust's metadata. Tap any byte of the 41-byte minimal encoding to see which section it belongs to and what it means.
 
 ```text
 00 61 73 6d 01 00 00 00 01 07 01 60 02 7f 7f 01 7f 03 02 01 00 07 07 01 03 61 64 64 00 00 0a 09 01 07 00 20 00 20 01 6a 0b
@@ -148,7 +164,7 @@ const { memory, alloc_bytes, count_vowels } = instance.exports;
 const input = new TextEncoder().encode("WebAssembly");
 const ptr = alloc_bytes(input.length);
 new Uint8Array(memory.buffer, ptr, input.length).set(input);
-console.log(count_vowels(ptr, input.length)); // 4
+console.log(count_vowels(ptr, input.length)); // 3 — validated; "WebAssembly" has three vowels
 ```
 
 > ▶ **Interactive: Try it: watch a string land in memory** — this runs live in the browser on the [original page](https://claude.ai/artifact/4bpd9mrjeG1YHEbDke6PzQ#memory) (controls: “Write to memory”).
@@ -207,12 +223,12 @@ Build, then generate the bindings. The CLI version has to match the crate versio
 ```sh
 cargo build --target wasm32-unknown-unknown --release
 wasm-bindgen --target web --out-dir pkg \
-  target/wasm32-unknown-unknown/release/hello_wasm.wasm
+  target/wasm32-unknown-unknown/release/hello_bindgen.wasm
 ```
 
 ```html
 <script type="module">
-  import init, { greet } from "./pkg/hello_wasm.js";
+  import init, { greet } from "./pkg/hello_bindgen.js";
   await init();
   console.log(greet("Yuri"));
 </script>
@@ -235,6 +251,7 @@ fn main() {
 ```sh
 cargo build --target wasm32-wasip2 --release
 wasmtime run target/wasm32-wasip2/release/hello.wasm Yuri
+# hello, Yuri from a component
 ```
 
 ### Modules versus components

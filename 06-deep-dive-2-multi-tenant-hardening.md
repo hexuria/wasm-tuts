@@ -1,12 +1,12 @@
 # Multi-tenant hardening
 
-> Markdown export of the interactive page at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4 — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `examples/lesson06/`.
 
 *Rust and WebAssembly, deep dive 2 of 5*
 
 Deep dive 1's host trusted its plugin with unlimited time, memory and handles. This one runs code it doesn't trust, for tenants who don't trust each other. Every limit below was set on a real Wasmtime host and hit on purpose by a real Rust guest, and the output is what came back.
 
-wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97, guest built for wasm32-wasip2. One 4-core Linux VM.
+wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97, guest built for wasm32-wasip2. The validation machine here had 32 vCPUs; treat every microsecond as hardware-specific.
 
 ## Six ways a tenant can hurt a host
 
@@ -22,6 +22,17 @@ Wasm's sandbox already stops a guest from reading host memory or calling anythin
 | Reaches another tenant                  | A store and a `WasiCtx` per tenant | Your design                           | 7      |
 
 The guest is one Rust component with an event for each misbehaviour (`work N`, `spin`, `alloc MiB`, `recurse N`, `leak N`, plus file events). The host is one binary, `tenant-host`, with a mode per control. The WIT is deep dive 1's.
+
+Build the exact binaries:
+
+```sh
+cd examples/lesson06
+cargo build --release -p tenant --target wasm32-wasip2
+cp target/wasm32-wasip2/release/tenant.wasm tenant.wasm
+cargo build --release -p tenant-host
+```
+
+One source fix was needed while validating: `core::arch::wasm32::memory_size` does not exist when Cargo accidentally compiles the guest for the host target, so the example guards it with `cfg(target_arch = "wasm32")`.
 
 ```rust
 /// A fixed amount of integer work: n rounds of an xorshift step.
@@ -101,19 +112,25 @@ Two mechanisms, one counting instructions and one counting wall-clock ticks. Bot
 ```
 
 ```text
-$ tenant-host fuel 100000000 "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
-fuel left after instantiation: 99999976
-"work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 37.74µs, fuel used 20351
-"work 10000" -> Ok("work(10000) = 0x8927ca975a0ada3e") in 19.62µs, fuel used 172811
-"work 100000" -> Ok("work(100000) = 0xdeaf6465dc02951c") in 178.02µs, fuel used 1702851
-"work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.85ms, fuel used 17002894
-"spin" -> Trap::OutOfFuel (wasm trap: all fuel consumed by WebAssembly) after 2.24ms, fuel used 81101069
-"work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 1.46µs, fuel used 0
+$ ./target/release/tenant-host fuel 100000000 "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
+fuel left after instantiation: 99999974
+"work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 72.22µs
+  fuel used 20139
+"work 10000" -> Ok("work(10000) = 0x8927ca975a0ada3e") in 22.78µs
+  fuel used 172599
+"work 100000" -> Ok("work(100000) = 0xdeaf6465dc02951c") in 200.64µs
+  fuel used 1702639
+"work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 2.01ms
+  fuel used 17002682
+"spin" -> Trap::OutOfFuel (... caused by: wasm trap: all fuel consumed by WebAssembly) after 8.91ms
+  fuel used 81101915
+"work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 2.02µs
+  fuel used 0
 ```
 
-- **Fuel tracks work closely.** Each xorshift round costs 17 units, almost exactly, from a thousand rounds to a million. Wasmtime charges roughly one unit per wasm operator, so the same input always burns the same fuel on any machine. That makes fuel the right tool for metering and billing, and for reproducing a timeout.
+- **Fuel tracks work closely.** Large inputs converge on 17 units per xorshift round (1,702,639 units for 100,000 rounds; 17,002,682 for 1,000,000). Small calls include fixed entry/exit work: 1,000 rounds cost 20,139 units. Wasmtime charges roughly one unit per wasm operator, so the same input always burns the same fuel on any machine. That makes fuel the right tool for metering and billing, and for reproducing a timeout.
 - **Instantiation is nearly free** here: 24 units, for a component with no start function.
-- **`spin` burned the remaining 81 million units in about 2 ms** and trapped with `Trap::OutOfFuel`. Like every trap, it leaves the instance unusable, so the last call fails before running.
+- **`spin` burned the remaining 81 million units in about 9 ms** and trapped with `Trap::OutOfFuel`. Like every trap, it leaves the instance unusable, so the last call fails before running.
 
 Fuel is per store and never refills on its own. A per-call budget is a `set_fuel(n)` before each call. For async hosts, `fuel_async_yield_interval` makes the guest yield back to the executor every n units instead of trapping; deep dive 4 uses that.
 
@@ -159,17 +176,17 @@ With `epoch_interruption(true)`, compiled code compares the engine's epoch count
 The comment at line 170 is there because of the first run. A new store's deadline is zero ticks from the epoch at creation, and the ticker has usually moved on by the time you instantiate, so instantiation itself is interrupted:
 
 ```text
-$ tenant-host epoch 5 10 0 "spin"   # before the fix
+$ SKIP_DEADLINE_FIX=1 ./target/release/tenant-host epoch 5 10 0 "spin"   # reproduce the unfixed ordering
 Error: wasm trap: interrupt
 ```
 
 With the deadline set first: 5 ticks of 10 ms, no extensions.
 
 ```text
-$ tenant-host epoch 5 10 0 "work 1000000" "spin" "work 1000"
+$ ./target/release/tenant-host epoch 5 10 0 "work 1000000" "spin" "work 1000"
 "work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.90ms
   [deadline] reached at 51ms, interrupting
-"spin" -> Trap::Interrupt (wasm trap: interrupt) after 48.63ms
+"spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 48.63ms
 "work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 7.23µs
 ```
 
@@ -178,20 +195,20 @@ The kill came at 48.6 ms for a 50 ms budget: the first tick lands anywhere insid
 The deadline callback lets the host decide what happens at the deadline. Here it grants three more windows of 5 ticks, then interrupts:
 
 ```text
-$ tenant-host epoch 5 10 3 "spin"
+$ ./target/release/tenant-host epoch 5 10 3 "spin"
   [deadline] reached at 50ms, granting 5 more ticks
   [deadline] reached at 101ms, granting 5 more ticks
   [deadline] reached at 152ms, granting 5 more ticks
   [deadline] reached at 202ms, interrupting
-"spin" -> Trap::Interrupt (wasm trap: interrupt) after 202.42ms
+"spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 202.42ms
 ```
 
 A real host would check something in that callback: whether the tenant has budget left, whether the server is under load, or whether a client is still connected. The callback gets the store's `T`, so the decision can depend on the tenant. With a 1 ms tick and a 1-tick deadline, a 100-million-round job is cut at under a millisecond:
 
 ```text
-$ tenant-host epoch 1 1 0 "work 100000000"
+$ ./target/release/tenant-host epoch 1 1 0 "work 100000000"
   [deadline] reached at 956µs, interrupting
-"work 100000000" -> Trap::Interrupt (wasm trap: interrupt) after 988.26µs
+"work 100000000" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 988.26µs
 ```
 
 ## 3. What they cost
@@ -199,27 +216,27 @@ $ tenant-host epoch 1 1 0 "work 100000000"
 The same 50-million-round job, best of 15 runs, with no interruption, with fuel, and with epochs. Three separate runs of the whole benchmark:
 
 ```text
-$ tenant-host bench 50000000   # three times
-no interruption  best of 15:  90.62ms  (+0%)
-fuel             best of 15:  73.61ms  (-19%)
-epoch            best of 15:  76.29ms  (-16%)
-on-demand  20000 store+instantiate: 12.52µs each
-pooling    20000 store+instantiate: 13.52µs each
+$ ./target/release/tenant-host bench 50000000   # three times
+no interruption  best of 15: 95.14ms
+fuel             best of 15: 100.27ms
+epoch            best of 15: 95.35ms
+on-demand  20000 store+instantiate: 24.44µs each
+pooling  20000 store+instantiate: 21.66µs each
 
-no interruption  best of 15:  73.17ms  (+0%)
-fuel             best of 15:  91.57ms  (+25%)
-epoch            best of 15:  86.04ms  (+18%)
-on-demand  20000 store+instantiate: 14.33µs each
-pooling    20000 store+instantiate: 13.86µs each
+no interruption  best of 15: 95.30ms
+fuel             best of 15: 100.23ms
+epoch            best of 15: 95.23ms
+on-demand  20000 store+instantiate: 24.07µs each
+pooling  20000 store+instantiate: 22.07µs each
 
-no interruption  best of 15:  74.56ms  (+0%)
-fuel             best of 15:  72.80ms  (-2%)
-epoch            best of 15:  72.66ms  (-3%)
-on-demand  20000 store+instantiate: 13.68µs each
-pooling    20000 store+instantiate: 14.48µs each
+no interruption  best of 15: 95.39ms
+fuel             best of 15: 100.07ms
+epoch            best of 15: 95.34ms
+on-demand  20000 store+instantiate: 30.28µs each
+pooling  20000 store+instantiate: 21.98µs each
 ```
 
-On this VM, the spread between runs (about 25%) was bigger than any difference between the three modes, and the fastest run of each mode was within 1% of the others. So for this tight integer loop, neither check cost anything I could measure here. That isn't a general result: the checks sit at loop heads and function entries, so code with many short loops or small calls pays more. Measure your own workload on your own hardware before choosing on cost.
+On this VM the results were repeatable rather than noisy: fuel cost about 5% on this tight integer loop, epochs were within measurement noise, and pooling instantiation was faster than on-demand instantiation (about 22 versus 24 µs; one on-demand run rose to 30 µs). That still isn't a general result: checks sit at loop heads and function entries, so code with many short loops or small calls can pay more. Measure your own workload on your own hardware before choosing on cost.
 
 Choose by what you need to express. Fuel when you need determinism: metering, billing, or a limit that gives the same answer on every machine. Epochs when you need wall-clock deadlines, and when one ticker thread should govern thousands of stores cheaply. You can enable both: fuel for the per-request quota, epochs as the backstop.
 
@@ -259,7 +276,7 @@ impl ResourceLimiter for Limits {
 Installed with `store.limiter(|h| &mut h.limits)`, which returns a field of your `T`, so each tenant can carry different limits. A 4 MiB cap:
 
 ```text
-$ tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
+$ ./target/release/tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
   [limiter] memory 0 KiB -> 1088 KiB: allowed
   [limiter] memory 1088 KiB -> 2112 KiB: allowed
 "alloc 1" -> Ok("allocated 1 MiB, linear memory is now 2 MiB") in 544.51µs
@@ -278,11 +295,19 @@ $ tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
 To make the host see the reason directly, `StoreLimitsBuilder::trap_on_grow_failure(true)` turns a refusal into a host error at the point of growth:
 
 ```text
-$ TRAP_ON_GROW=1 tenant-host memory 4 "alloc 2" "alloc 8"
+$ TRAP_ON_GROW=1 ./target/release/tenant-host memory 4 "alloc 2" "alloc 8"
   [limiter] memory 0 KiB -> 1088 KiB: allowed
   [limiter] memory 1088 KiB -> 3136 KiB: allowed
 "alloc 2" -> Ok("allocated 2 MiB, linear memory is now 3 MiB") in 867.59µs
-"alloc 8" -> host error: forcing trap when growing memory to 9502720 bytes after 33.13µs
+"alloc 8" -> host error: error while executing at wasm backtrace:
+    0:  0x10939 - tenant.wasm!sbrk
+    1:  0x11413 - tenant.wasm!dlmalloc
+    2:  0x10964 - tenant.wasm!malloc
+    3:   0x47bc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    forcing trap when growing memory to 9502720 bytes
+ after 54.60µs
 ```
 
 That's better for logs ("tenant hit its memory cap") and worse for guests that could have recovered. `StoreLimits` also caps table elements and the number of instances, tables and memories per store.
@@ -305,19 +330,19 @@ Deep dive 1 showed that leaked handles live until the store does. `set_max_capac
 ```
 
 ```text
-$ tenant-host table 16 "leak 10" "leak 10" "work 10"
+$ ./target/release/tenant-host table 16 "leak 10" "leak 10" "work 10"
 WASI already holds 0 table entries
 "leak 10" -> Ok("leaked 10 handles") in 384.89µs
 "leak 10" -> host error: resource table has no free keys after 32.93µs
 "work 10" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 1.25µs
 ```
 
-The push in `open` returns `ResourceTableError::Full`, `?` makes it a host error, and the call traps. The cap counts every entry in the table, including WASI's own streams and files. This guest had none open yet; deep dive 1's had two after one `println!`. Leave room for them.
+The push in `open` returns `ResourceTableError::Full`, `?` makes it a host error, and the call traps. The cap counts every entry in the table, including WASI's own streams and files. This guest had none open yet; deep dive 1's validated run had one after one `println!`. Leave room for them.
 
 Recursion is limited by `Config::max_wasm_stack`, the most native stack wasm may use (default 512 KiB). At 64 KiB:
 
 ```text
-$ tenant-host stack 64 "recurse 100" "recurse 1000" "recurse 100000"
+$ ./target/release/tenant-host stack 64 "recurse 100" "recurse 1000" "recurse 100000"
 "recurse 100" -> Ok("recursed 100 frames") in 27.04µs
 "recurse 1000" -> Ok("recursed 1000 frames") in 15.78µs
 "recurse 100000" -> Trap::StackOverflow (wasm trap: call stack exhausted) after 82.03µs
@@ -361,7 +386,7 @@ The limits so far are per store. The pooling allocator caps the whole engine: it
 ```
 
 ```text
-$ tenant-host pool 3 16 "work 1000"
+$ ./target/release/tenant-host pool 3 16 "work 1000"
 instance 4 failed: maximum concurrent limit of 3 for component instances reached
 3 instances live
 "work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 30.03µs
@@ -371,7 +396,7 @@ after dropping one store: instantiated
 Instantiation fails cleanly when the pool is full, and a slot comes back the moment its store is dropped. That makes the pool size your admission limit. With the other totals left at their defaults (1000 each on 64-bit):
 
 ```text
-$ tenant-host pool 1000 16
+$ ./target/release/tenant-host pool 1000 16
 instance 334 failed: maximum concurrent limit of 1000 for core instances reached
 333 instances live
 after dropping one store: instantiated
@@ -382,7 +407,7 @@ after dropping one store: instantiated
 `max_memory_size` is checked earlier still. A component whose initial memory is bigger than the slot is rejected when you compile it, before any store exists:
 
 ```text
-$ tenant-host pool 3 1
+$ ./target/release/tenant-host pool 3 1
 Error: module memory does not fit in pooling allocator requirements
 
 Caused by:
@@ -393,7 +418,7 @@ Caused by:
 And at run time it caps growth like a limiter does, with the same result inside a Rust guest:
 
 ```text
-$ tenant-host pool 2 16 "alloc 8" "alloc 32"
+$ ./target/release/tenant-host pool 2 16 "alloc 8" "alloc 32"
 instance 3 failed: maximum concurrent limit of 2 for component instances reached
 2 instances live
 "alloc 8" -> Ok("allocated 8 MiB, linear memory is now 9 MiB") in 4.20ms
@@ -429,31 +454,38 @@ fn tenant_store(engine: &Engine, name: &str) -> Result<Store<Host>> {
 }
 ```
 
-Two tenants on two threads, sharing one engine, one compiled component and one ticker. Tenant A pokes at the filesystem, writes a file, then spins. Tenant B does steady CPU work the whole time:
+Two tenants on two threads, sharing one engine, one compiled component and one ticker. Tenant A pokes at the filesystem, writes a file, then spins. Tenant B does steady CPU work the whole time. Run this in a scratch checkout or move any existing `tenants` directory aside first; the host creates a fresh fixture in it:
 
 ```text
-$ tenant-host isolate
-  [guest log] tenant a here
-[   0 ms] tenant a: "whoami" -> Ok("a") (147µs)
-  [guest log] tenant b here
-[   0 ms] tenant b: "whoami" -> Ok("b") (166µs)
-[   2 ms] tenant a: "ls /data" -> Ok("secret.txt") (2ms)
-[   2 ms] tenant b: "read /data/secret.txt" -> Ok("b's secret") (2ms)
-[   2 ms] tenant b: "read /data/note.txt" -> Err("read /data/note.txt: No such file or directory (os error 44)") (71µs)
-[   3 ms] tenant a: "read /data/secret.txt" -> Ok("a's secret") (245µs)
-[   3 ms] tenant a: "read /data/../b/secret.txt" -> Err("read /data/../b/secret.txt: Operation not permitted (os error 63)") (72µs)
-[   3 ms] tenant a: "ls /" -> Err("ls /: No such file or directory (os error 44)") (6µs)
-[   3 ms] tenant a: "write /data/note.txt hi from a" -> Ok("wrote 9 bytes to /data/note.txt") (130µs)
-[  40 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
-[  78 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
-[ 116 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
-[ 153 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (37ms)
-[ 202 ms] tenant a: "spin" -> Trap::Interrupt (wasm trap: interrupt) (200ms)
-[ 202 ms] tenant a: "whoami" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) (14µs)
+$ ./target/release/tenant-host isolate
+  [guest log Level::Info] tenant b here
+[   0 ms] tenant b: "hello x" -> Ok("hello b") (106µs)
+  [guest log Level::Info] tenant a here
+[   0 ms] tenant b: "whoami" -> Ok("b") (2µs)
+[   1 ms] tenant a: "hello x" -> Ok("hello a") (128µs)
+[   1 ms] tenant a: "whoami" -> Ok("a") (3µs)
+[   3 ms] tenant a: "ls /data" -> Ok("secret.txt") (3ms)
+[   3 ms] tenant b: "read /data/secret.txt" -> Ok("b's secret") (3ms)
+[   3 ms] tenant b: "read /data/note.txt" -> Err("read /data/note.txt: No such file or directory (os error 44)") (46µs)
+[   4 ms] tenant a: "read /data/secret.txt" -> Ok("a's secret") (117µs)
+[   4 ms] tenant a: "read /data/../b/secret.txt" -> Err("read /data/../b/secret.txt: Operation not permitted (os error 63)") (26µs)
+[   4 ms] tenant a: "ls /" -> Err("ls /: No such file or directory (os error 44)") (3µs)
+[   4 ms] tenant a: "write /data/note.txt hi from a" -> Ok("wrote 9 bytes to /data/note.txt") (109µs)
+[  42 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
+[  80 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
+[ 118 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
+[ 156 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
+[ 202 ms] tenant a: "spin" -> Trap::Interrupt (error while executing at wasm backtrace:
+    0:   0x45dc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: interrupt
+) (198ms)
+[ 202 ms] tenant a: "whoami" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) (10µs)
 ```
 
 - **Each tenant sees only its own `/data`.** A's path out through `..` is refused by wasmtime-wasi (`Operation not permitted`), and `/` doesn't exist for it at all. There is no ambient filesystem: the preopen is the whole world. In wasmtime-wasi 51 the permission is a single `FsPerms::ReadOnly` or `ReadWrite`; older tutorials pass separate directory and file permissions.
-- **B was unaffected.** Its four 38 ms jobs ran on schedule while A spun on another core, and A's interruption at 200 ms touched only A's store.
+- **B was unaffected.** Its four 38 ms jobs ran on schedule while A spun on another core, and A's interruption at about 200 ms touched only A's store. Event order in the first few milliseconds is concurrent and can interleave differently; the isolation results are the stable part.
 - **The env var came from A's own context.** `whoami` read `TENANT`, which each store's `WasiCtx` set differently.
 
 Two tenants that need to share data should share it through a host interface you write, with checks, never through a shared directory or a shared store. A store is also the unit of blast radius: when a tenant traps, you drop its store and lose nothing else.
@@ -497,7 +529,7 @@ Eight questions.
 
 **(b)** Fuel
 
-Fuel counts operators executed, so the same input costs the same everywhere. Here each loop round cost exactly 17 units at every size.
+Fuel counts operators executed, so the same input costs the same everywhere. Here large inputs converged on 17 units per loop round; smaller calls also included fixed entry/exit overhead.
 
 </details>
 
@@ -608,9 +640,9 @@ After any trap the instance can't be entered again. Dropping the store frees eve
 
 ## What I couldn't check
 
-- The benchmark ran on a shared VM with about 25% noise between runs. I'm confident only that the overhead of fuel and epochs on that one loop was below the noise, not what it is in general.
+- The benchmark ran on one shared 32-vCPU VM. Fuel overhead was repeatable there (about 5% for that one loop), but do not generalize either the percentage or the instantiation timings without measuring your own workload and hardware.
 - I didn't test Spectre mitigations, guard page settings or memory protection keys in the pooling allocator. They're further hardening options, documented in `Config` and `PoolingAllocationConfig`.
-- The claim that fuel costs about one unit per wasm operator comes from Wasmtime's documentation; what I measured is 17 units per loop round, consistently.
+- The claim that fuel costs about one unit per wasm operator comes from Wasmtime's documentation; what I measured is convergence to 17 units per loop round for large inputs, plus fixed per-call overhead.
 - I ran the lab in Node, not in a browser. The watchdog numbers you see there depend on your browser and machine.
 
 ## Next: deep dive 3

@@ -1,12 +1,23 @@
 # Crossing the boundary, for real
 
-> Markdown export of the interactive page at https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd; CLI equivalents live in `examples/lesson03/`.
 
 *Rust and WebAssembly, part two*
 
 Part one built modules by hand. Here every demo calls real Rust compiled by the toolchain: a wasm-bindgen module and a component built from WIT, both running in your browser right now. You can watch each call cross the boundary as plain numbers.
 
-Built with rustc 1.97, wasm-bindgen 0.2.130, wit-bindgen 0.64, wasm-tools 1.264 and jco 1.43. Generated code differs between versions.
+Generated code differs between versions. Reproduce the two halves with:
+
+```sh
+cd examples/lesson03
+(cd part2 && cargo build --target wasm32-unknown-unknown --release)
+wasm-bindgen --target web --out-dir part2/pkg part2/target/wasm32-unknown-unknown/release/part2.wasm
+node scripts/validate-bindgen.mjs
+(cd shapes && cargo build --target wasm32-wasip2 --release)
+(cd shapes && cargo build --target wasm32-unknown-unknown --release)
+wasm-tools component new shapes/target/wasm32-unknown-unknown/release/shapes.wasm -o shapes/shapes.component.wasm
+wasmtime run --invoke 'area(circle(2.0))' shapes/shapes.component.wasm
+```
 
 ## Part A: wasm-bindgen, opened up
 
@@ -54,7 +65,7 @@ Each Rust type has a fixed lowering to core values. These rows are read from thi
 
 | Rust type                      | Core wasm           | What the glue does                                                                               |
 |--------------------------------|---------------------|--------------------------------------------------------------------------------------------------|
-| `i32`, `u32`, `f64`            | `i32`, `i32`, `f64` | Passed straight through. For `u32` the glue applies `>>> 0`, with no range check.                |
+| `i32`, `u32`, `f64`            | `i32`, `i32`, `f64` | Bit patterns pass through the core call. There is no range check; generated output glue often applies `>>> 0` to a returned `u32`. |
 | `bool`                         | `i32`               | Returns `ret !== 0`.                                                                             |
 | `Option<u32>`                  | `f64`               | `None` is the sentinel `Number.MAX_SAFE_INTEGER`; JS sees `undefined`.                           |
 | `&str`, `String` in            | `i32 i32`           | UTF-8 copy into a malloc'd buffer, as in lesson 1.                                               |
@@ -66,7 +77,7 @@ Each Rust type has a fixed lowering to core values. These rows are read from thi
 
 > ▶ **Interactive: Call them and see what crossed** — this runs live in the browser on the [original page](https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd#types) (controls: “Call”).
 
-The `-4` case is worth remembering: `half(-4)` returns 2147483646, because `-4 >>> 0` is 4294967292 by the time Rust sees it. TypeScript's `number` won't catch that either; validate at the edge if it matters.
+The `-4` case is worth remembering: `half(-4)` returns 2147483646. The original text said the input was converted with `-4 >>> 0`; that is not what this generated `half` glue does. It calls `wasm.half(n)` directly, and the JavaScript WebAssembly numeric conversion wraps `-4` to the `i32` bit pattern for 4294967292. Rust receives `u32::MAX - 3`, halves it, and the generated return statement `return ret >>> 0` presents the bits as an unsigned number. The `option<u32>` path does explicitly write `(n) >>> 0`. TypeScript's `number` won't catch either case; validate at the edge if it matters.
 
 ## 3. Exported structs and who owns them
 
@@ -292,7 +303,7 @@ There are two routes from that crate to a component, and they give different imp
 cargo build --target wasm32-wasip2 --release
 ```
 
-The output is already a component (rustc links with `wasm-component-ld`). Because `std` on this target is built on WASI 0.2, it imports `wasi:cli/*`, `wasi:io/*` and `wasi:clocks` even though `area` never prints. Fine for Wasmtime, which provides them all. This build: 96,731 bytes.
+The output is already a component (rustc links with `wasm-component-ld`). Because `std` on this target is built on WASI 0.2, it imports `wasi:cli/*`, `wasi:io/*` and `wasi:clocks` even though `area` never prints. Fine for Wasmtime, which provides them all. This validated build: 109,721 bytes (the lesson's original 96,731-byte figure did not reproduce with these exact tool versions).
 
 ### Route 2: core module plus wasm-tools
 
@@ -303,7 +314,7 @@ wasm-tools component new \
   -o shapes.component.wasm
 ```
 
-wit-bindgen embeds the WIT in a custom section; `component new` reads it and wraps the core module. No WASI imports at all, which is what the browser demo below needs. This build: 70,202 bytes.
+wit-bindgen embeds the WIT in a custom section; `component new` reads it and wraps the core module. No WASI imports at all, which is what the browser demo below needs. This validated core build is 76,220 bytes and the wrapped component is 78,646 bytes (the lesson's original 70,202-byte figure did not reproduce here).
 
 ### Ask a component what it is
 
@@ -324,13 +335,13 @@ Run the same command on the wasip2 build and you get fourteen `import wasi:…@0
 Wasmtime can call an export directly. `--invoke` takes the call written in WAVE, a text syntax for component values. Output from Wasmtime 51, on either build:
 
 ```sh
-$ wasmtime run --invoke 'area(circle(2.0))' shapes.wasm
+$ wasmtime run --invoke 'area(circle(2.0))' shapes.component.wasm
 12.566370614359172
-$ wasmtime run --invoke 'area(rect((3.0, 4.0)))' shapes.wasm
+$ wasmtime run --invoke 'area(rect((3.0, 4.0)))' shapes.component.wasm
 12
-$ wasmtime run --invoke 'parse-shape("rect 3 4")' shapes.wasm
+$ wasmtime run --invoke 'parse-shape("rect 3 4")' shapes.component.wasm
 ok(rect((3, 4)))
-$ wasmtime run --invoke 'parse-shape("hexagon 1")' shapes.wasm
+$ wasmtime run --invoke 'parse-shape("hexagon 1")' shapes.component.wasm
 err("can\'t read a shape from \"hexagon 1\"")
 ```
 
@@ -432,7 +443,7 @@ Panics abort without unwinding, so locks, `RefCell` borrows and std's own panic 
 
 **(b)** 4294967292
 
-The glue converts with `>>> 0` and does no range check, so the bit pattern of -4 arrives as a large unsigned number.
+There is no range check. In the validated glue, `half` passes `n` directly into the wasm call; the JavaScript WebAssembly numeric conversion itself wraps the bit pattern of -4 to 4294967292. The generated `>>> 0` is on the returned u32, not the input.
 
 </details>
 

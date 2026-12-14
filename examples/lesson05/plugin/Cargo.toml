@@ -1,0 +1,11 @@
+[package]
+name = "plugin"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wit-bindgen = "=0.64.1"
+wasip2 = "=2.0.2"
+
+[lib]
+crate-type = ["cdylib"]

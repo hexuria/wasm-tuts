@@ -1,10 +1,33 @@
 # WebAssembly, hands on
 
-> Markdown export of the interactive page at https://claude.ai/artifact/8Fsw3vsAkm1nQ2jwoBywLU — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with Node 26.15.0 and wasm-tools 1.264.0. The original interactive page is at https://claude.ai/artifact/8Fsw3vsAkm1nQ2jwoBywLU; the same modules and failure cases are runnable in `examples/lesson02/`.
 
 *Interactive lesson*
 
-Five small labs, each one running real WebAssembly in your browser. No toolchain: every module here is assembled byte by byte, so you can see exactly what the engine sees.
+Five small labs, each one running real WebAssembly. No Rust toolchain is needed for this lesson. The first module is assembled byte by byte; the import and memory labs are written in WAT, so assemble them with the already-installed `wasm-tools` before running the Node driver.
+
+**CLI replacement for the browser labs:**
+
+```sh
+cd examples/lesson02
+wasm-tools parse wat/square.wat -o wat/square.wasm
+wasm-tools parse wat/memory.wat -o wat/memory.wasm
+node scripts/validate.mjs
+```
+
+Real output from Node 26.15.0:
+
+```text
+hand_add_bytes=41
+hand_add(2,3)=5
+hand_add(2147483647,1)=-2147483648
+corrupt_magic=CompileError: WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 00 62 73 6d @+0
+square(9)=81 host_log=81
+missing_import=TypeError: WebAssembly.instantiate(): Import #0 "env": module is not an object or function
+memory_initial=Hello, wasm!
+after_poke=Jello, wasm!
+js_write_addr16=33 memory_bytes=65536
+```
 
 1.  [The mental model](#1-the-mental-model)
 2.  [Lab 1: the stack machine](#2-lab-1-the-stack-machine)

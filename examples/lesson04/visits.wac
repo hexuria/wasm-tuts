@@ -1,0 +1,6 @@
+package demo:composed;
+
+let store = new demo:memstore {};
+let counter = new demo:counter { store: store.store };
+
+export counter.counter;

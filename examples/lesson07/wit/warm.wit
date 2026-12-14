@@ -1,0 +1,6 @@
+package demo:warm@0.1.0;
+
+world service {
+  export init: func();
+  export handle: func(query: string) -> string;
+}

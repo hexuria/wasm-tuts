@@ -1,0 +1,27 @@
+package demo:shapes@0.1.0;
+
+interface geometry {
+  record point {
+    x: f64,
+    y: f64,
+  }
+
+  variant shape {
+    circle(f64),
+    rect(tuple<f64, f64>),
+    polygon(list<point>),
+  }
+
+  area: func(s: shape) -> f64;
+  parse-shape: func(text: string) -> result<shape, string>;
+
+  resource tally {
+    constructor(label: string);
+    add: func(s: shape) -> f64;
+    report: func() -> string;
+  }
+}
+
+world shapes {
+  export geometry;
+}

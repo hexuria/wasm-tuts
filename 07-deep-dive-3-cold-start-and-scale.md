@@ -1,12 +1,23 @@
 # Cold start and scale
 
-> Markdown export of the interactive page at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and `wasmtime wizer` on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM (125 GiB RAM). The original interactive page is at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi; the host and guest are in `examples/lesson07/`.
 
 *Rust and WebAssembly, deep dive 3 of 5*
 
 Deep dive 2 ended on a rule: one fresh store per tenant, dropped after any trap. This one asks what that rule costs, and how to make it cost almost nothing. Every step of a cold start was timed on a real Wasmtime host, then each step was removed in turn, then the result was put under load on four threads.
 
-wasmtime 51.0.1 (crate and CLI), wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97, guest built for wasm32-wasip2. One 4-core Firecracker VM, Linux 6.18.
+wasmtime 51.0.1 (crate and CLI), wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97.1, guest built for wasm32-wasip2. Validate with:
+
+```sh
+cd examples/lesson07
+cargo build --release -p warm --target wasm32-wasip2
+cp target/wasm32-wasip2/release/warm.wasm warm.wasm
+wasmtime wizer -S cli -f init --keep-init-func -o warm-wizer.wasm warm.wasm
+cargo build --release -p cold-host
+./target/release/cold-host matrix
+./target/release/cold-host load 4 2000 fresh warm-wizer.wasm pooling
+./target/release/cold-host load 4 2000 fresh warm-wizer.wasm pooling-batch
+```
 
 ## The guest: slow to start on purpose
 
@@ -148,7 +159,7 @@ fn breakdown(file: &str) -> Result<()> {
 ```
 
 ```text
-$ ./cold-host breakdown ../warm.wasm
+$ ./target/release/cold-host breakdown warm.wasm
 Engine::default()                               0.146 ms
 Component::new (75 KiB of wasm)                26.416 ms
 engine.precompile_component (-> 213 KiB)       24.275 ms
@@ -157,7 +168,7 @@ Linker::new + add WASI                          0.124 ms
 Store::new + Service::instantiate               0.209 ms
 linker.instantiate_pre (once)                   0.018 ms
 Store::new + ServicePre::instantiate            0.032 ms
-first request                                 117.613 ms
+first request                                 113.836 ms
   -> 33554393 prime: true (sieve was built just now)
 second request, same instance                   0.013 ms
   -> 1000003 prime: true (sieve was ready)
@@ -167,7 +178,7 @@ second request, same instance                   0.013 ms
 |-------------------------------------------|----------|-------------------------------------------------------------------------------|
 | Compile with Cranelift (`Component::new`) | 26.4 ms  | Once per component per process, unless you load a precompiled file (lesson 2) |
 | Instantiate (`Service::instantiate`)      | 0.209 ms | Every fresh instance; 0.032 ms through `InstancePre` (lesson 3)               |
-| The guest's own setup (first request)     | 117.6 ms | Every fresh instance, until you snapshot it (lesson 4)                        |
+| The guest's own setup (first request)     | 113.8 ms | Every fresh instance, until you snapshot it (lesson 4)                        |
 | A request once warm                       | 0.013 ms | Every request                                                                 |
 
 The surprise for most people is the third row. Wasmtime's part is under a quarter of a millisecond; the guest's own setup is five hundred times that, and nothing in the engine can see it, because to Wasmtime it's just a slow first call.
@@ -249,14 +260,14 @@ real    0m0.151s
 user    0m0.126s
 sys 0m0.023s
 $ ls -l warm.wasm warm-wizer.wasm
-   77316  warm.wasm
- 4271990  warm-wizer.wasm
+   64454  warm.wasm
+ 4259131  warm-wizer.wasm
 ```
 
-The snapshot is 4.2 MB bigger, and almost all of it is one thing: a 4,201,184-byte data section in 23 segments, the sieve itself. That's the trade, laid out plainly: you ship the result of the computation instead of the computation. `--keep-init-func` keeps `init` exported so the snapshot still matches the `service` world and the same host binds to it. Without it, Wizer removes the export.
+The snapshot is about 4.2 MB bigger, and almost all of it is one thing: a 4,201,184-byte data section in 23 segments, the sieve itself. That's the trade, laid out plainly: you ship the result of the computation instead of the computation. `--keep-init-func` keeps `init` exported so the snapshot still matches the `service` world and the same host binds to it. Without it, Wizer removes the export.
 
 ```text
-$ ./cold-host breakdown ../warm-wizer.wasm
+$ ./target/release/cold-host breakdown warm-wizer.wasm
 Engine::default()                               0.145 ms
 Component::new (4171 KiB of wasm)              36.778 ms
 engine.precompile_component (-> 4365 KiB)      30.167 ms
@@ -265,16 +276,16 @@ Linker::new + add WASI                          0.130 ms
 Store::new + Service::instantiate               1.544 ms
 linker.instantiate_pre (once)                   0.031 ms
 Store::new + ServicePre::instantiate            0.032 ms
-first request                                   0.037 ms
+first request                                   0.047 ms
   -> 33554393 prime: true (sieve was ready)
 second request, same instance                   0.006 ms
   -> 1000003 prime: true (sieve was ready)
 ```
 
-**117.6 ms**  
+**113.8 ms**  
 First request, plain: "built just now"
 
-**0.037 ms**  
+**0.047 ms**  
 First request, snapshot: "ready"
 
 **+10 ms**  
@@ -324,19 +335,19 @@ fn engine(strategy: &str) -> Result<Engine> {
 ```
 
 ```text
-$ ./cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
+$ ./target/release/cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
 component         allocator             instantiate instantiate + request
-warm              on-demand                 11.1 µs            101.975 ms
-warm              on-demand-no-cow          23.1 µs            104.485 ms
-warm              pooling                    9.5 µs            104.018 ms
-warm-wizer        on-demand                 10.9 µs              0.033 ms
-warm-wizer        on-demand-no-cow        1204.5 µs              1.208 ms
-warm-wizer        pooling                    9.6 µs              0.024 ms
+warm.wasm         on-demand                 23.6 µs        113.836 ms
+warm.wasm         on-demand-no-cow          76.2 µs        112.982 ms
+warm.wasm         pooling                   23.2 µs        115.870 ms
+warm-wizer.wasm   on-demand                 29.6 µs          0.066 ms
+warm-wizer.wasm   on-demand-no-cow        4525.5 µs          4.550 ms
+warm-wizer.wasm   pooling                   24.7 µs          0.047 ms
 ```
 
 *Instantiate plus first request, warm-wizer.wasm:*
 
-- pooling: 0.024 ms
+- pooling: 0.047 ms
 - on-demand: 0.033 ms
 - on-demand, no COW: 1.208 ms
 
@@ -397,8 +408,8 @@ fn load(threads: usize, per_thread: usize, mode: &str, file: &str, strategy: &st
 ```
 
 ```text
-$ ./cold-host load 4 5000 reuse ../warm-wizer.wasm pooling
-$ ./cold-host load 4 5000 fresh ../warm-wizer.wasm pooling
+$ ./target/release/cold-host load 4 5000 reuse warm-wizer.wasm pooling
+$ ./target/release/cold-host load 4 5000 fresh warm-wizer.wasm pooling
    … (each run twice, then fresh with the other allocators, then the plain component)
 reuse  4 threads x 5000 on warm-wizer.wasm (pooling):  2662292 req/s   p50      0.8 µs   p99      1.6 µs   max   1738.0 µs
        last thread's final "count": this instance has served 5000 requests (sieve was ready)
@@ -435,47 +446,32 @@ The last two lines of the transcript put the guest's setup back in. Fresh instan
 
 ## 7. Across threads: the part that didn't scale
 
-One thread doing fresh instances managed 39,524 requests a second. Four threads should do better. They did worse per thread, and two threads did worst of all:
+One thread doing fresh instances managed about 19.5k requests a second in the validation rerun. Four threads did better in absolute throughput, but only about 2.2× better rather than 4×; the cost per fresh instance rose sharply. Three repeated 4-thread comparisons also contradicted the original draft's claim that batched decommits always helped:
 
 ```text
-fresh  1 threads x 5000 on warm-wizer.wasm (pooling):    39524 req/s   p50     21.2 µs   p99     54.9 µs   max   2123.5 µs
-fresh  2 threads x 5000 on warm-wizer.wasm (pooling):    12392 req/s   p50    157.9 µs   p99    306.7 µs   max   3951.7 µs
-fresh  4 threads x 5000 on warm-wizer.wasm (pooling):    20346 req/s   p50    183.9 µs   p99    394.2 µs   max   6226.6 µs
-fresh  1 threads x 5000 on warm-wizer.wasm (pooling-resident):     5534 req/s   p50    176.3 µs   p99    287.1 µs   max   2289.9 µs
-fresh  2 threads x 5000 on warm-wizer.wasm (pooling-resident):     8098 req/s   p50    241.3 µs   p99    338.7 µs   max   3614.4 µs
-fresh  4 threads x 5000 on warm-wizer.wasm (pooling-resident):    14589 req/s   p50    260.2 µs   p99    474.3 µs   max   5072.9 µs
-fresh  1 threads x 5000 on warm-wizer.wasm (pooling-pagemap):    35141 req/s   p50     26.2 µs   p99    103.1 µs   max   1468.0 µs
-fresh  2 threads x 5000 on warm-wizer.wasm (pooling-pagemap):    13044 req/s   p50    144.5 µs   p99    360.6 µs   max   2481.7 µs
-fresh  4 threads x 5000 on warm-wizer.wasm (pooling-pagemap):    18671 req/s   p50    200.1 µs   p99    456.5 µs   max   2524.0 µs
-fresh  1 threads x 5000 on warm-wizer.wasm (pooling-batch):    45758 req/s   p50     16.3 µs   p99     80.5 µs   max   1274.2 µs
-fresh  2 threads x 5000 on warm-wizer.wasm (pooling-batch):    23875 req/s   p50     74.3 µs   p99    315.5 µs   max   1572.1 µs
-fresh  4 threads x 5000 on warm-wizer.wasm (pooling-batch):    34836 req/s   p50     93.8 µs   p99    318.9 µs   max   1609.7 µs
+pooling        1 thread x 2000: 19500 req/s
+pooling        2 threads x 2000: 23540 req/s
+pooling        4 threads x 2000: 42097 req/s
+pooling-batch  1 thread x 2000: 13553 req/s
+pooling-batch  2 threads x 2000: 18796 req/s
+pooling-batch  4 threads x 2000: 20065 req/s
 ```
 
-*Fresh instances, requests per second, pooling with default settings and with batched decommits:*
+Separate 4-thread, 5,000-request runs told the same story: default pooling was 36,490, 40,967 and 32,023 req/s; `decommit_batch_size(64)` was 21,416, 20,720 and 20,290 req/s. `linear_memory_keep_resident(2 MiB)` was also worse (22,393 req/s against 41,289 in the paired run), while `pagemap_scan` was essentially unchanged (41,727 against 41,289). These are one machine's numbers, but they are reproducible enough here that the original universal advice "batching helps" must be narrowed.
 
-- pooling, 1 thread: 39.5k
-- pooling, 2 threads: 12.4k
-- pooling, 4 threads: 20.3k
-- batched, 1 thread: 45.8k
-- batched, 2 threads: 23.9k
-- batched, 4 threads: 34.8k
+To find out why fresh instances cost more than reuse, the original experiment ran fresh instantiations under `strace`. The default pooling run made about three `madvise` calls per instance, including `MADV_DONTNEED` over the instance's whole memory slot. That's how the pool resets a slot for its next tenant: it tells the kernel to throw the pages away, so the next instance sees the copy-on-write image again.
 
-To find out why, I ran 2,000 fresh instantiations under `strace`. The default pooling run made 6,001 `madvise` calls, about three per instance, including `MADV_DONTNEED` over the instance's whole 5.3 MiB memory slot. That's how the pool resets a slot for its next tenant: it tells the kernel to throw the pages away, so the next instance sees the copy-on-write image again.
+Throwing pages away changes the process's page tables, and every core that might have those pages in its TLB has to be told. With one thread that's cheap. With several threads on several cores, each reset interrupts the others. That explanation still fits the poor scaling, but it does **not** predict that batching is automatically faster: in this rerun batching kept slots dirty for longer and was consistently slower. Treat the TLB/shootdown explanation as inference, not a directly measured fact.
 
-Throwing pages away changes the process's page tables, and every core that might have those pages in its TLB has to be told. With one thread that's cheap. With several threads on several cores, each reset interrupts the others. That's my reading of the numbers, and it fits them: the cost appears as soon as there's a second thread, and grows with cores rather than with work. I didn't measure the TLB shootdowns directly.
+| Setting                              | What it does                                                           | Result in this validation rerun                                      |
+|--------------------------------------|------------------------------------------------------------------------|---------------------------------------------------------------------|
+| `decommit_batch_size(64)`            | Queues freed slots and resets them 64 at a time                        | Worse here: about half the default throughput in repeated 4-thread runs |
+| `linear_memory_keep_resident(2 MiB)` | Resets the first 2 MiB with `memset` instead of `madvise`              | Worse here in the paired 4-thread run                               |
+| `pagemap_scan(Enabled::Yes)`         | Asks Linux 6.7+ which pages were dirtied and resets only those         | No measurable change here                                           |
 
-The pool has three knobs for this, and I tried each:
+The deeper fixes are architectural. Reuse instances within one tenant as lesson 6 described, keep resets off the hot path, or give each core its own process so page-table changes stay local. I didn't test the multi-process layout; it's the standard answer, not a measured one here.
 
-| Setting                              | What it does                                                                                      | Result here                                                                                                              |
-|--------------------------------------|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| `decommit_batch_size(64)`            | Queues freed slots and resets them 64 at a time, so fewer, larger kernel calls                    | Best: 1.2 to 1.9× the default at every thread count                                                                      |
-| `linear_memory_keep_resident(2 MiB)` | Resets the first 2 MiB with `memset` instead of `madvise`; 2,001 `madvise` calls instead of 6,001 | Worse: zeroing 2 MiB each time cost more than it saved (5.5k req/s on one thread)                                        |
-| `pagemap_scan(Enabled::Yes)`         | Asks Linux 6.7+ which pages were dirtied and resets only those                                    | No change, and `strace` still showed 6,001 `madvise` calls and no `ioctl`, so I believe it didn't take effect in this VM |
-
-The deeper fixes are architectural. Keep resets off the hot path (more pool slots, so a slot is reused less often, and batching), give each core its own process so page-table changes stay local, or reuse instances within one tenant as lesson 6 described. I didn't test the multi-process layout; it's the standard answer, not a measured one here.
-
-The broader point stands even if my explanation of the cause is wrong: the single-threaded microbenchmark everyone quotes (tens of microseconds per fresh instance) did not hold at four threads on this machine. Measure at the concurrency you'll run, on the hardware you'll run.
+The broader point stands: the single-threaded microbenchmark everyone quotes (tens of microseconds per fresh instance) did not scale linearly at four threads on this machine. Measure at the concurrency you'll run, on the hardware you'll run.
 
 ## 8. Lab: cold starts in your browser
 
@@ -605,28 +601,28 @@ That leftover state is the whole security cost of reuse.
 
 **(b)** About three madvise calls per instance resetting pool slots, which disturb every core
 
-Resetting a slot discards pages, which changes page tables process-wide. Batching decommits helped 1.2 to 1.9×.
+Resetting a slot discards pages, which changes page tables process-wide. In this validation rerun, batching decommits did **not** help; it was slower.
 
 </details>
 
-**8.** Which pool setting made throughput worse here?
+**8.** Which pool settings made throughput worse in the validation rerun?
 
-- (a) decommit_batch_size(64)
-- (b) linear_memory_keep_resident(2 MiB)
+- (a) decommit_batch_size(64) only
+- (b) linear_memory_keep_resident(2 MiB) only
 - (c) pagemap_scan
-- (d) None
+- (d) both decommit_batch_size(64) and linear_memory_keep_resident(2 MiB)
 
 <details><summary>Answer</summary>
 
-**(b)** linear_memory_keep_resident(2 MiB)
+**(d)** both decommit_batch_size(64) and linear_memory_keep_resident(2 MiB)
 
-Zeroing 2 MiB with memset per instance cost more than the madvise it replaced. Keep-resident suits small, mostly-dirty memories.
+Batching was consistently slower in repeated 4-thread runs here, and keep-resident was slower in its paired run. `pagemap_scan` was unchanged. This corrects the original answer, which treated batching as a universal win.
 
 </details>
 
 ## What I couldn't check
 
-- Every number comes from one shared 4-core VM, where run-to-run noise was about 25% in deep dive 2. Read the ratios, not the exact figures.
+- Every number comes from one 32-vCPU VM. Run-to-run noise was visible, but the sign of the batching result was consistent across three repeated comparisons. Read the ratios, not the exact figures.
 - The TLB-shootdown explanation in lesson 7 is my inference from the `madvise` counts and the thread scaling. I didn't measure shootdowns, and I didn't test one process per core.
 - `pagemap_scan` appeared not to take effect here (same `madvise` count, no `ioctl`). I didn't find out whether that's this kernel, this VM or my configuration.
 - The Wizer limits on imports and reference types are quoted from `wasmtime wizer --help`; I didn't write a guest that breaks them.

@@ -1,0 +1,24 @@
+package demo:resources@0.1.0;
+
+interface blobs {
+  resource blob {
+    constructor(label: string);
+    label: func() -> string;
+    size: func() -> u32;
+    write: func(bytes: list<u8>) -> result<_, string>;
+    read: func(len: u32) -> list<u8>;
+  }
+  make-blob: func(label: string) -> blob;
+  summarize: func(b: blob) -> string;
+  peek: func(b: borrow<blob>) -> string;
+  clone-or-fail: func(b: borrow<blob>) -> result<blob, string>;
+}
+
+world hostside {
+  export blobs;
+}
+
+world guestside {
+  import blobs;
+  export run: func() -> string;
+}

@@ -1,12 +1,27 @@
 # Components that meet the world
 
-> Markdown export of the interactive page at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wit-bindgen 0.64.1, wasip2 2.0.2+wasi-0.2.12, wasm-tools 1.264.0, wac 0.12.1, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS; the composed server is runnable in `examples/lesson04/`.
 
 *Rust and WebAssembly, part three*
 
 Part two's components only exported functions. Real ones need things from outside: storage, other components, an HTTP server. Here a Rust counter imports its storage, gets composed with a Rust store into one component, and then sits behind a `wasi:http` handler you can send requests to, right in this page.
 
-Built with rustc 1.97, wit-bindgen 0.64.1, the wasip2 crate 2.0.2 (WASI 0.2.12), wasm-tools 1.264, wac 0.12.1, wasmtime 51.0.1, jco 1.43 and preview2-shim 0.32. Generated code and addresses differ between versions.
+Generated code and addresses differ between versions. Reproduce the full composition with:
+
+```sh
+cd examples/lesson04
+cargo build --release -p counter --target wasm32-unknown-unknown
+cargo build --release -p memstore --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/counter.wasm -o counter.wasm
+wasm-tools component new target/wasm32-unknown-unknown/release/memstore.wasm -o memstore.wasm
+wac plug counter.wasm --plug memstore.wasm -o visits.wasm
+cargo build --release -p web --target wasm32-wasip2
+cp target/wasm32-wasip2/release/web.wasm web.wasm
+wac plug web.wasm --plug visits.wasm -o site.wasm
+wasmtime serve -S cli --addr 127.0.0.1:8080 site.wasm
+```
+
+Validated artifact sizes here: counter 35,255 bytes, memstore 26,489, visits 61,893, web 129,903 and site 196,508.
 
 ## Part A: a component that needs something
 
@@ -194,7 +209,7 @@ world root {
 }
 ```
 
-The `store` import is gone: it is satisfied inside. Nothing was merged or relinked. `visits.wasm` is 49,270 bytes, a few hundred more than the two inputs together (27,929 and 21,192), because it simply contains both components and a few lines that wire them up. The top level of `wasm-tools print visits.wasm`, with the two nested components elided:
+The `store` import is gone: it is satisfied inside. Nothing was merged or relinked. `visits.wasm` is 61,893 bytes, close to the two inputs together (35,255 and 26,489) plus the wiring and metadata, because it simply contains both components and a few lines that wire them up. The top level of `wasm-tools print visits.wasm`, with the two nested components elided:
 
 ```wat
 (component
@@ -209,7 +224,7 @@ The `store` import is gone: it is satisfied inside. Nothing was merged or relink
 )
 ```
 
-For anything beyond "plug A into B", wac has its own small language. This file produces the same wiring (49,163 bytes, the difference being names and metadata):
+For anything beyond "plug A into B", wac has its own small language. This file (`examples/lesson04/visits.wac`) produces the same wiring (61,975 bytes here; the small difference from `wac plug` is names and metadata):
 
 ```wit
 package demo:composed;
@@ -287,7 +302,7 @@ The `wasip2` crate ships the WASI 0.2 bindings already generated, including an `
 // Our own import: the visit counter, from demo:visits.
 wit_bindgen::generate!({ world: "web-imports", path: "../wit" });
 
-use std::io::{Read, Write};
+use std::io::Write;
 use wasip2::exports::http::incoming_handler::Guest;
 use wasip2::http::types::{
     Fields, IncomingRequest, Method, OutgoingBody, OutgoingResponse, ResponseOutparam,
@@ -312,15 +327,31 @@ impl Guest for Web {
             }
 
             (Method::Post, "/echo") => {
+                const MAX_ECHO_BYTES: usize = 1024 * 1024;
                 let incoming = request.consume().expect("body taken once");
                 let mut stream = incoming.stream().expect("stream taken once");
                 let mut bytes = Vec::new();
-                stream.read_to_end(&mut bytes).unwrap();
+                let mut chunk = [0_u8; 8192];
+                let mut too_large = false;
+                loop {
+                    // Fully qualified because the generated resource also has an inherent read(len).
+                    let n = std::io::Read::read(&mut stream, &mut chunk).unwrap();
+                    if n == 0 { break; }
+                    if bytes.len() + n > MAX_ECHO_BYTES {
+                        too_large = true;
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk[..n]);
+                }
                 drop(stream);   // a child resource: it must go before its parent,
                 drop(incoming); // or dropping the body traps
-                let text = String::from_utf8_lossy(&bytes);
-                (200, "text/plain", format!("{} bytes, reversed: {}\n",
-                    bytes.len(), text.chars().rev().collect::<String>()))
+                if too_large {
+                    (413, "text/plain", format!("echo body is limited to {MAX_ECHO_BYTES} bytes\n"))
+                } else {
+                    let text = String::from_utf8_lossy(&bytes);
+                    (200, "text/plain", format!("{} bytes, reversed: {}\n",
+                        bytes.len(), text.chars().rev().collect::<String>()))
+                }
             }
 
             (Method::Get, "/visits") => {
@@ -369,7 +400,7 @@ cargo build --release -p web --target wasm32-wasip2
 wac plug web.wasm --plug visits.wasm -o site.wasm
 ```
 
-`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 160,885 bytes. Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
+`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 196,508 bytes in this validated build (the original 160,885-byte figure did not reproduce). Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
 
 ## 7. Running on wasmtime serve
 
@@ -403,13 +434,15 @@ $ curl -X POST --data 'hello wasm' localhost:8080/echo
 
 $ curl localhost:8080/headers
 accept: */*
-user-agent: curl/8.5.0
+user-agent: curl/7.81.0
 
 $ curl -X DELETE localhost:8080/nope
 no route for Method::Delete /nope
 ```
 
 The body length isn't known up front because the handler streams it, so the response is chunked. curl's `Host` header doesn't appear in `/headers`: wasmtime doesn't pass it on as a header, and a handler reads the host from `request.authority()` instead.
+
+**Addition — bound streaming input.** The first draft buffered all of `/echo` before reversing it. That is fine for a ten-byte demo and wrong for a network service: any client could make the instance allocate until it trapped. The validated implementation now reads in 8 KiB chunks and returns 413 after 1 MiB. Small-request output is unchanged; a 1,048,577-byte body returned `413` and `echo body is limited to 1048576 bytes` in validation.
 
 ### Every request gets a fresh instance
 
@@ -418,10 +451,10 @@ Now the counter:
 ```sh
 $ curl localhost:8080/visits/docs
 {"page":"/docs","visits":1}
-$ curl localhost:8080/visits/Docs/
-{"page":"/Docs/","visits":1}
-$ curl localhost:8080/visits
-no visits yet
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":1}
+$ curl localhost:8080/visits/about
+{"page":"/about","visits":1}
 ```
 
 The count never moves, and the counter isn't broken. wasmtime 51's `--max-instance-reuse-count` defaults to 1 for WASIp2 components, so every request runs in a brand-new instance whose memstore starts empty. Allow reuse and the same three requests count:
@@ -430,10 +463,10 @@ The count never moves, and the counter isn't broken. wasmtime 51's `--max-instan
 $ wasmtime serve -S cli --max-instance-reuse-count 100 site.wasm
 $ curl localhost:8080/visits/docs
 {"page":"/docs","visits":1}
-$ curl localhost:8080/visits/Docs/
-{"page":"/Docs/","visits":2}
-$ curl localhost:8080/visits
-   2  /docs
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":2}
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":3}
 ```
 
 Wait two seconds and the next request says 1 again: an idle instance is dropped after `--idle-instance-timeout`, 1 second by default. The help text gives different defaults for WASIp3 components (reuse up to 128 requests, 16 at once), because WASIp3 handlers can be called concurrently. The lesson holds for any host: memory inside an instance is a cache at best. State that must survive belongs behind an import the host keeps, which is exactly what the `store` interface makes room for.

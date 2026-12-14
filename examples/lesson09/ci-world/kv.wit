@@ -1,0 +1,16 @@
+package acme:kv@1.0.0;
+
+interface store {
+  enum error {
+    not-found,
+    denied,
+  }
+  get: func(key: string) -> result<string, error>;
+  set: func(key: string, value: string) -> result<_, error>;
+}
+
+world app {
+  include wasi:cli/imports@0.2.9;
+  import store;
+  export run: func() -> string;
+}

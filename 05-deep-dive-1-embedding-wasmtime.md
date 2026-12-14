@@ -1,12 +1,25 @@
 # Embedding Wasmtime in Rust
 
-> Markdown export of the interactive page at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and wasm-tools 1.264.0 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx; the complete host and guest are in `examples/lesson05/`.
 
 *Rust and WebAssembly, deep dive 1 of 5*
 
 Parts one to three ran components with `wasmtime run`, `wasmtime serve` and jco. This one is the other side: a Rust program that is the runtime. It compiles a plugin component, hands it a logger and a key-value store it implements itself, keeps the plugin's handles in its own table, survives the plugin's traps, and links WASI with exactly the access it chooses.
 
-Built and run with rustc 1.97, wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264 and jco 1.43. All output on this page is real; timings are from one 4-core Linux container.
+Build and run the same evidence with:
+
+```sh
+cd examples/lesson05
+cargo build --release -p plugin --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/plugin.wasm -o plugin.wasm
+cargo build --release -p plugin --target wasm32-wasip2
+cp target/wasm32-wasip2/release/plugin.wasm plugin-wasi.wasm
+cargo build --release -p host
+./target/release/host plugin.wasm 'visit /' 'leak 3' 'visit /'
+SHOW_TABLE=1 ./target/release/host --wasi plugin-wasi.wasm 'hello cli' 'list'
+```
+
+Timings in the transcripts below are machine-dependent; resource lifetimes, traps and table counts are the stable part.
 
 ## Part A: a host program
 
@@ -59,10 +72,10 @@ Every Wasmtime host is built from the same five pieces. Getting their lifetimes 
 | Type          | What it is                                                                                                                   | Lives                              | Cost here                               |
 |---------------|------------------------------------------------------------------------------------------------------------------------------|------------------------------------|-----------------------------------------|
 | `Engine`      | Compiler settings and the shared code memory. Cheap to clone (it's reference counted) and shared across threads.             | The whole process                  | Created once                            |
-| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 20 to 50 ms to compile the 59 KB plugin |
+| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 15 to 27 ms to compile the 48,340-byte wrapped plugin on the validation machine |
 | `Linker<T>`   | A table from import names to host functions. Holds no instance state, so one linker serves every store.                      | Built once, reused                 | Negligible                              |
 | `Store<T>`    | Owns instances, their linear memories, their handle tables and your `T`. Nothing inside is freed until the store is dropped. | One per tenant, request or session | The unit of isolation                   |
-| `PluginWorld` | The bindings struct `bindgen!` generates. Just indices into a store; every call takes `&mut store`.                          | As long as its store               | 88 to 190 µs to instantiate             |
+| `PluginWorld` | The bindings struct `bindgen!` generates. Just indices into a store; every call takes `&mut store`.                          | As long as its store               | 139 to 377 µs to instantiate on the validation machine             |
 
 The split is the point. Compile once into a `Component`, build one `Linker`, then make as many cheap `Store`s as you have tenants. Deep dives 2 and 3 lean on this: a store is what you put limits on, and instantiation is what you make fast.
 
@@ -315,7 +328,7 @@ impl Guest for Plugin {
 One run, three events. Lines starting `[host]` come from `HostBucket`; `[guest log]` lines are the plugin calling the host's `log`:
 
 ```text
-$ host plugin.wasm "visit /docs" "leak 3" "visit /docs"
+$ ./target/release/host plugin.wasm "visit /docs" "leak 3" "visit /docs"
 compiled plugin.wasm in 19.615221ms
 instantiated in 116.083µs
 handle("visit /docs")
@@ -330,7 +343,7 @@ handle("leak 3")
   [guest log Level::Debug] guest holds handle 1
   [host] open("stats") -> table rep 1
   [guest log Level::Debug] guest holds handle 2
-  [host] open("stats") -> table rep 2
+  [host] open("stats") -> table rep 1
   [guest log Level::Debug] guest holds handle 3
   -> Ok("leaked 3 handles")
   host table: 3 live entries
@@ -395,15 +408,15 @@ A call into a component can end three ways, and the host should treat them very 
 `open secrets` and `big 5000` are the first kind; the plugin gets an `Err` it can handle. `nul` sends a key with a NUL byte, which this host treats as a broken contract and refuses with `bail!`:
 
 ```text
-$ host plugin.wasm "nul" "visit /docs"
-compiled plugin.wasm in 21.888165ms
-instantiated in 138.748µs
+$ ./target/release/host plugin.wasm "nul" "visit /docs"
+compiled plugin.wasm in 26.810991ms
+instantiated in 169.486µs
 handle("nul")
   [guest log Level::Warn] about to send a NUL byte
   [host] open("stats") -> table rep 0
   -> trap: error while executing at wasm backtrace:
-    0:   0xde2e - wit-component:shim!indirect-demo:host/kv@0.1.0-[method]bucket.set
-    1:    0xf22 - guest.wasm!demo:host/plugin@0.1.0#handle
+    0:   0xb2cd - wit-component:shim!indirect-demo:host/kv@0.1.0-[method]bucket.set
+    1:    0xfc1 - plugin.wasm!demo:host/plugin@0.1.0#handle
 
 Caused by:
     bucket key contains a NUL byte
@@ -419,20 +432,20 @@ Frame 0 is the shim `wasm-tools component new` generated for the import, so the 
 A guest panic looks the same from outside. On `wasm32-unknown-unknown`, Rust's panic aborts with `unreachable`:
 
 ```text
-$ host plugin.wasm "panic now"
-compiled plugin.wasm in 20.395701ms
-instantiated in 88.469µs
+$ ./target/release/host plugin.wasm "panic now"
+compiled plugin.wasm in 20.022164ms
+instantiated in 148.494µs
 handle("panic now")
   -> trap: error while executing at wasm backtrace:
-    0:   0x3bc5 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_abort
-    1:   0x2077 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_start_panic
-    2:   0x2630 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_panic
-    3:   0x25ff - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_with_hook
-    4:   0x23f3 - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}
-    5:   0x235b - guest.wasm!std[5ccbcb928378ab90]::sys::backtrace::__rust_end_short_backtrace::<std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}, !>
-    6:   0x4752 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_begin_unwind
-    7:   0x62d7 - guest.wasm!core[7d5f0a2ba6a62c33]::panicking::panic_fmt
-    8:   0x197d - guest.wasm!demo:host/plugin@0.1.0#handle
+    0:   0x3965 - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_abort
+    1:   0x1fbc - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_start_panic
+    2:   0x23d0 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_panic
+    3:   0x23b4 - plugin.wasm!std[9b61791517946214]::panicking::panic_with_hook
+    4:   0x2176 - plugin.wasm!std[9b61791517946214]::panicking::panic_handler::{closure#0}
+    5:   0x2110 - plugin.wasm!std[9b61791517946214]::sys::backtrace::__rust_end_short_backtrace::<std[9b61791517946214]::panicking::panic_handler::{closure#0}, !>
+    6:   0x44f2 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_begin_unwind
+    7:   0x515f - plugin.wasm!core[9b3796e30d99ddb7]::panicking::panic_fmt
+    8:   0x1619 - plugin.wasm!demo:host/plugin@0.1.0#handle
 
 Caused by:
     wasm trap: wasm `unreachable` instruction executed
@@ -451,24 +464,31 @@ Real plugins use the standard library, and real platforms load components they'v
 The `hello` event reads an environment variable and prints. Built for `wasm32-unknown-unknown` there is no environment, and Rust's standard library panics rather than pretend:
 
 ```text
-$ host plugin.wasm "hello cli"
+$ ./target/release/host plugin.wasm "hello cli"
+compiled plugin.wasm in 23.989943ms
+instantiated in 156.96µs
+handle("hello cli")
   -> trap: error while executing at wasm backtrace:
-    0:   0x3bc5 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_abort
-    1:   0x2077 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_start_panic
-    2:   0x2630 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_panic
-    3:   0x25ff - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_with_hook
-    4:   0x23c1 - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}
-    5:   0x235b - guest.wasm!std[5ccbcb928378ab90]::sys::backtrace::__rust_end_short_backtrace::<std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}, !>
-    6:   0x4752 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_begin_unwind
-    7:   0x62d7 - guest.wasm!core[7d5f0a2ba6a62c33]::panicking::panic_fmt
-    8:   0x4a2b - guest.wasm!std[5ccbcb928378ab90]::sys::env::unsupported::env
-    9:   0x49b1 - guest.wasm!std[5ccbcb928378ab90]::env::vars_os
-   10:   0x4a13 - guest.wasm!std[5ccbcb928378ab90]::env::vars
-   11:   0x194d - guest.wasm!demo:host/plugin@0.1.0#handle
-   …
+    0:   0x3965 - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_abort
+    1:   0x1fbc - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_start_panic
+    2:   0x23d0 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_panic
+    3:   0x23b4 - plugin.wasm!std[9b61791517946214]::panicking::panic_with_hook
+    4:   0x2176 - plugin.wasm!std[9b61791517946214]::panicking::panic_handler::{closure#0}
+    5:   0x2110 - plugin.wasm!std[9b61791517946214]::sys::backtrace::__rust_end_short_backtrace::<std[9b61791517946214]::panicking::panic_handler::{closure#0}, !>
+    6:   0x44f2 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_begin_unwind
+    7:   0x515f - plugin.wasm!core[9b3796e30d99ddb7]::panicking::panic_fmt
+    8:   0x46ac - plugin.wasm!std[9b61791517946214]::sys::env::unsupported::env
+    9:   0x468a - plugin.wasm!std[9b61791517946214]::env::vars_os
+   10:   0x4694 - plugin.wasm!std[9b61791517946214]::env::vars
+   11:    0xd98 - plugin.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: wasm `unreachable` instruction executed
+
+  host table: 0 live entries
 ```
 
-Frame 8, `sys::env::unsupported::env`, is the giveaway. Built for `wasm32-wasip2` instead, the same crate becomes a component directly, with sixteen more imports:
+Frame 8, `sys::env::unsupported::env`, is the giveaway. Built for `wasm32-wasip2` instead, the same crate becomes a component directly, with fourteen additional WASI imports:
 
 ```wit
 world root {
@@ -483,20 +503,20 @@ world root {
 world root {
   import demo:host/logging@0.1.0;
   import demo:host/kv@0.1.0;
-  import wasi:io/poll@0.2.9;
-  import wasi:clocks/monotonic-clock@0.2.9;
-  import wasi:io/error@0.2.9;
-  import wasi:io/streams@0.2.9;
-  import wasi:cli/stdout@0.2.9;
-  import wasi:cli/stderr@0.2.9;
-  import wasi:cli/stdin@0.2.9;
-  import wasi:cli/environment@0.2.9;
-  import wasi:cli/exit@0.2.9;
-  import wasi:cli/terminal-input@0.2.9;
-  import wasi:cli/terminal-output@0.2.9;
-  import wasi:cli/terminal-stdin@0.2.9;
-  import wasi:cli/terminal-stdout@0.2.9;
-  import wasi:cli/terminal-stderr@0.2.9;
+  import wasi:io/poll@0.2.12;
+  import wasi:clocks/monotonic-clock@0.2.12;
+  import wasi:io/error@0.2.12;
+  import wasi:io/streams@0.2.12;
+  import wasi:cli/stdout@0.2.12;
+  import wasi:cli/stderr@0.2.12;
+  import wasi:cli/stdin@0.2.12;
+  import wasi:cli/environment@0.2.12;
+  import wasi:cli/exit@0.2.12;
+  import wasi:cli/terminal-input@0.2.12;
+  import wasi:cli/terminal-output@0.2.12;
+  import wasi:cli/terminal-stdin@0.2.12;
+  import wasi:cli/terminal-stdout@0.2.12;
+  import wasi:cli/terminal-stderr@0.2.12;
 
   export demo:host/plugin@0.1.0;
 }
@@ -504,17 +524,19 @@ world root {
 }
 ```
 
-Those come from std, not from our code, and our linker doesn't have them yet:
+Those come from the Rust target/support crates, not from imports we wrote in `wit/host.wit`, and our linker doesn't have them yet:
 
 ```text
-$ host plugin-wasi.wasm "hello cli"
-compiled plugin-wasi.wasm in 37.508749ms
-Error: component imports instance `wasi:io/poll@0.2.9`, but a matching implementation was not found in the linker
+$ ./target/release/host plugin-wasi.wasm "hello cli"
+compiled plugin-wasi.wasm in 35.196649ms
+Error: component imports instance `wasi:io/poll@0.2.12`, but a matching implementation was not found in the linker
 
 Caused by:
     0: instance export `pollable` has the wrong type
     1: resource implementation is missing
 ```
+
+There is a version pitfall before even reaching this point. A plain rustc 1.97.1 `wasm32-wasip2` build of the plugin imports WASI 0.2.9, while wasmtime-wasi 51.0.1's linker provides WASI 0.2.12. Those did **not** link here: the first failure was the `pollable` resource implementation. The validated fix in `examples/lesson05/plugin` is to use `wasip2 = "=2.0.2"` (the lockfile records the exact `2.0.2+wasi-0.2.12` build metadata) directly for the environment call inside a `#[cfg(target_os = "wasi")]` block. In this build that makes the component emit the 0.2.12 imports shown above. The `cfg` is essential: without it, the `wasm32-unknown-unknown` build also acquires WASI imports and the no-WASI panic demonstration disappears.
 
 `wasmtime-wasi` implements all of them. The store's `T` implements `WasiView` (it's in the `Host` code in lesson 3), and one call adds them to the linker. What the plugin may actually do is decided by the `WasiCtx`:
 
@@ -536,12 +558,12 @@ Caused by:
 Link WASI but build the context with no grants, and the plugin runs but sees nothing: no variables, and its output goes nowhere.
 
 ```text
-$ host --wasi-bare plugin-wasi.wasm "hello cli"
+$ ./target/release/host --wasi-bare plugin-wasi.wasm "hello cli"
 compiled plugin-wasi.wasm in 40.477208ms
 instantiated in 134.926µs
 handle("hello cli")
   -> Ok("said hello to nobody")
-  host table: 2 live entries
+  host table: 1 live entries
 ```
 
 Grant one variable and capture stdout in memory:
@@ -553,22 +575,21 @@ instantiated in 124.145µs
 handle("hello cli")
 1 env vars visible
   -> Ok("said hello to ada")
-  host table: 2 live entries
+  host table: 1 live entries
 handle("list")
-  [host] open("stats") -> table rep 2
-  [host] keys() on rep 2, owned: false
-  [host] drop bucket "stats" (table rep 2)
+  [host] open("stats") -> table rep 1
+  [host] keys() on rep 1, owned: false
+  [host] drop bucket "stats" (table rep 1)
   -> Ok("")
-  host table: 2 live entries
-  live rep 0: wasi output-stream
-  live rep 1: wasi output-stream
-captured stdout: "hello, ada, from cli\n"
+  host table: 1 live entries
+  live rep 0: dyn core::any::Any
+captured stdout: "1 env vars visible\nhello, ada, from cli\n"
 ```
 
 Three things in that output:
 
 - **One variable visible**, the one the host granted. No arguments, no files, no sockets, no inherited environment: WASI here is capability-based by construction, so leaving a builder call out is the same as denying it.
-- **WASI's resources share our table.** After `hello`, slots 0 and 1 hold two WASI output streams the guest's std kept open (stdout and stderr), so our bucket gets slot 2. One table per store, for everyone's resources.
+- **WASI's resources share our table.** In the validated wasmtime-wasi 51.0.1 run, slot 0 held one resource entry after `hello` (the captured stdout pipe; inherited stderr did not appear as a second guest resource), so our bucket got slot 1. The original draft claimed two entries and slot 2; that did not reproduce. `ResourceTable` only reports the entry as `dyn core::any::Any` when inspected this way. One table per store, for everyone's resources.
 - **`owned: false`** on `keys()`: a method's `self` arrives as a borrowed handle, as lesson 2 said.
 
 Two things a production host does that this one doesn't: use `add_to_linker_async` with an async store so WASI I/O doesn't block a thread (deep dive 4), and give each tenant its own `WasiCtx` with its own preopened directory and nothing else (deep dive 2).
@@ -599,8 +620,8 @@ A platform that loads arbitrary components can't generate bindings at compile ti
 ```
 
 ```text
-$ host --dynamic plugin.wasm "visit /docs" "open secrets"
-compiled plugin.wasm in 21.236003ms
+$ ./target/release/host --dynamic plugin.wasm "visit /docs" "open secrets"
+compiled plugin.wasm in 19.531332ms
 import demo:host/logging@0.1.0
 import demo:host/kv@0.1.0
 export demo:host/plugin@0.1.0

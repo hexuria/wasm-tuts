@@ -1,0 +1,32 @@
+package acme:blob@1.0.0;
+
+interface store {
+  enum error {
+    not-found,
+  }
+
+  /// A named bucket of string entries, owned by the host.
+  resource bucket {
+    constructor(name: string);
+    get: func(key: string) -> result<string, error>;
+    set: func(key: string, value: string);
+    len: func() -> u32;
+  }
+
+  /// Copy every entry of `src` into `dst`. Both are only borrowed for the call.
+  copy-into: func(src: borrow<bucket>, dst: borrow<bucket>);
+
+  /// Take the bucket away from the caller and archive it. Returns its entry count.
+  archive: func(b: bucket) -> u32;
+}
+
+interface debug {
+  log: func(msg: string);
+  live-buckets: func() -> u32;
+}
+
+world app {
+  import store;
+  import debug;
+  export run: func();
+}

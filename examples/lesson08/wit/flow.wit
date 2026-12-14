@@ -1,0 +1,28 @@
+package demo:flow@0.1.0;
+
+interface clock {
+  /// A host timer. `async`: the calling task waits, the instance doesn't.
+  sleep: async func(ms: u32);
+  /// The same wait, but sync: the whole instance blocks.
+  sleep-blocking: func(ms: u32);
+  /// Milliseconds since the host started.
+  now-ms: func() -> u64;
+}
+
+interface api {
+  /// Wait `ms` on the host timer, then echo.
+  slow-echo: async func(ms: u32, msg: string) -> string;
+  /// The same, as a plain sync export calling the blocking timer.
+  slow-echo-sync: func(ms: u32, msg: string) -> string;
+  /// Return a stream at once; produce `n` numbers, one every `every-ms`.
+  ticks: async func(n: u32, every-ms: u32) -> stream<u32>;
+  /// Read a stream from the caller to its end and add it up.
+  total: async func(xs: stream<u32>) -> u64;
+  /// Return a future at once; resolve it after `ms`.
+  later: async func(ms: u32, msg: string) -> future<string>;
+}
+
+world flow {
+  import clock;
+  export api;
+}
