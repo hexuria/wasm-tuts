@@ -1,6 +1,6 @@
 # Crossing the boundary, for real
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd; CLI equivalents live in `examples/lesson03/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/Y6vjN7JdNRdWgkCtA4LzUd; CLI equivalents live in `course/01-rust-and-webassembly/03-crossing-the-boundary/`.
 
 *Rust and WebAssembly, part two*
 
@@ -9,7 +9,7 @@ Part one built modules by hand. Here every demo calls real Rust compiled by the 
 Generated code differs between versions. Reproduce the two halves with:
 
 ```sh
-cd examples/lesson03
+cd course/01-rust-and-webassembly/03-crossing-the-boundary
 (cd part2 && cargo build --target wasm32-unknown-unknown --release)
 wasm-bindgen --target web --out-dir part2/pkg part2/target/wasm32-unknown-unknown/release/part2.wasm
 node scripts/validate-bindgen.mjs

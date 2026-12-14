@@ -1,6 +1,6 @@
 # Multi-tenant hardening
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `examples/lesson06/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `course/02-wasmtime-deep-dives/02-multi-tenant-hardening/`.
 
 *Rust and WebAssembly, deep dive 2 of 5*
 
@@ -26,7 +26,7 @@ The guest is one Rust component with an event for each misbehaviour (`work N`, `
 Build the exact binaries:
 
 ```sh
-cd examples/lesson06
+cd course/02-wasmtime-deep-dives/02-multi-tenant-hardening
 cargo build --release -p tenant --target wasm32-wasip2
 cp target/wasm32-wasip2/release/tenant.wasm tenant.wasm
 cargo build --release -p tenant-host
@@ -112,7 +112,8 @@ Two mechanisms, one counting instructions and one counting wall-clock ticks. Bot
 ```
 
 ```text
-$ ./target/release/tenant-host fuel 100000000 "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
+$ ./target/release/tenant-host fuel 100000000 \
+  "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
 fuel left after instantiation: 99999974
 "work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 72.22µs
   fuel used 20139
@@ -176,7 +177,8 @@ With `epoch_interruption(true)`, compiled code compares the engine's epoch count
 The comment at line 170 is there because of the first run. A new store's deadline is zero ticks from the epoch at creation, and the ticker has usually moved on by the time you instantiate, so instantiation itself is interrupted:
 
 ```text
-$ SKIP_DEADLINE_FIX=1 ./target/release/tenant-host epoch 5 10 0 "spin"   # reproduce the unfixed ordering
+$ SKIP_DEADLINE_FIX=1 ./target/release/tenant-host epoch 5 10 0 "spin" \
+  # reproduce the unfixed ordering
 Error: wasm trap: interrupt
 ```
 

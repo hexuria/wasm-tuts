@@ -1,6 +1,6 @@
 # Cold start and scale
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and `wasmtime wizer` on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM (125 GiB RAM). The original interactive page is at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi; the host and guest are in `examples/lesson07/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and `wasmtime wizer` on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM (125 GiB RAM). The original interactive page is at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi; the host and guest are in `course/02-wasmtime-deep-dives/03-cold-start-and-scale/`.
 
 *Rust and WebAssembly, deep dive 3 of 5*
 
@@ -9,7 +9,7 @@ Deep dive 2 ended on a rule: one fresh store per tenant, dropped after any trap.
 wasmtime 51.0.1 (crate and CLI), wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97.1, guest built for wasm32-wasip2. Validate with:
 
 ```sh
-cd examples/lesson07
+cd course/02-wasmtime-deep-dives/03-cold-start-and-scale
 cargo build --release -p warm --target wasm32-wasip2
 cp target/wasm32-wasip2/release/warm.wasm warm.wasm
 wasmtime wizer -S cli -f init --keep-init-func -o warm-wizer.wasm warm.wasm
@@ -335,7 +335,8 @@ fn engine(strategy: &str) -> Result<Engine> {
 ```
 
 ```text
-$ ./target/release/cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
+$ ./target/release/cold-host matrix \
+  # 500 instantiations, then 30 instantiate + request, each averaged
 component         allocator             instantiate instantiate + request
 warm.wasm         on-demand                 23.6 µs        113.836 ms
 warm.wasm         on-demand-no-cow          76.2 µs        112.982 ms

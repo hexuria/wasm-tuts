@@ -22,9 +22,10 @@ The reproducible pinned environment is installed by `scripts/setup.sh`. It expli
 | Wasmtime CLI/crate | CLI 51.0.1 (af889753a 2026-12-04), crate 51.0.1 |
 | wac-cli | 0.12.1 |
 | wasm-opt/binaryen | wasm-opt version 134, release archive `version_134.a` |
+| Typst | 0.15.1 (9dfd3a08), used for PDF book generation |
 | Wizer | `wasmtime wizer` subcommand of Wasmtime 51.0.1; it has no `--version` flag |
 
-Clean-machine proof: `docker run --rm -v "$PWD:/src" -w /src ubuntu:24.04 bash -lc './scripts/setup.sh'` exited 0 and printed the versions above.
+Clean-machine proof: `docker run --rm -v "$PWD:/repo" -w /repo ubuntu:24.04 bash -lc './scripts/setup.sh'` exited 0 and printed the versions above.
 
 ## Reproduce everything
 
@@ -33,13 +34,13 @@ Clean-machine proof: `docker run --rm -v "$PWD:/src" -w /src ubuntu:24.04 bash -
 ./scripts/validate-examples.sh
 ```
 
-The validation script builds every crate/project under `examples/lesson01` through `examples/lesson09`, runs the Node validators, composes components, starts `wasmtime serve`, invokes the Rust hosts, checks the WIT matrix and target checks, and confirms expected failure cases. CI runs the same two commands in `.github/workflows/validate.yml`.
+The validation script builds every crate/project under `course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero` through `course/02-wasmtime-deep-dives/05-wit-api-design`, runs the Node validators, composes components, starts `wasmtime serve`, invokes the Rust hosts, checks the WIT matrix and target checks, and confirms expected failure cases. CI runs the same two commands in `.github/workflows/validate.yml`.
 
 ## Required claims
 
 | # | Claim | Result | Evidence |
 |---|---|---|---|
-| 1 | wasm-bindgen glue converts `u32` with `>>> 0` with no range check, so `half(-4)` returns 2147483646 | **Partly wrong mechanism; numeric result confirmed** | `half(-4)=2147483646`. Generated `half` calls `wasm.half(n)` directly; only the return uses `ret >>> 0`. Input wrapping comes from JS-to-wasm numeric conversion. The `option<u32>` path does use `(n) >>> 0`. See `examples/lesson03/part2/pkg/part2.js` after building. |
+| 1 | wasm-bindgen glue converts `u32` with `>>> 0` with no range check, so `half(-4)` returns 2147483646 | **Partly wrong mechanism; numeric result confirmed** | `half(-4)=2147483646`. Generated `half` calls `wasm.half(n)` directly; only the return uses `ret >>> 0`. Input wrapping comes from JS-to-wasm numeric conversion. The `option<u32>` path does use `(n) >>> 0`. See `course/01-rust-and-webassembly/03-crossing-the-boundary/part2/pkg/part2.js` after building. |
 | 2 | After a panic the instance still answers calls but `set_hook` traps | **Confirmed** | `get_item([1],2)` threw `RuntimeError: unreachable`; `half(8) after panic=4`; `install_panic_hook() after panic threw RuntimeError: unreachable`; `half(10)=5` afterward. |
 | 3 | A wasm32-wasip2 build that prints nothing still imports about 14 WASI interfaces | **Confirmed exactly** | `wasm-tools component wit shapes/target/wasm32-wasip2/release/shapes.wasm` had 14 `import wasi:...` lines; the `wasm32-unknown-unknown` + `component new` build had 0. |
 | 4 | `wasmtime serve` gives each request a fresh instance unless `--max-instance-reuse-count` is set | **Confirmed** | Default repeated `/visits/docs` responses all had `visits:1`; with `--max-instance-reuse-count 10` they were 1, 2, 3. `-S cli` is required for this Rust/wasip2 server. |
@@ -50,7 +51,7 @@ The validation script builds every crate/project under `examples/lesson01` throu
 | 9 | WASI 0.3.0 ratified June 11, 2026; Wasmtime 51 runs it by default | **Confirmed** | Bytecode Alliance `WASI 0.3` article metadata `article:published_time=2026-06-11` and says the spec passed the WASI Subgroup vote. Component-model docs say Wasmtime 46+ enables WASI 0.3 and component-model-async by default. docs.rs lists `component-model-async` in wasmtime 51.0.1 defaults and `p3` in wasmtime-wasi 51.0.1 defaults. `wasmtime run p3hello.wasm` ran with no flags. |
 | 10 | 10,000 concurrent async calls on one instance took about 266 ms | **Confirmed approximately** | Validation run: `10000 calls of a 200 ms wait on one instance: 269 ms`; last call started at 56 ms and finished at 269 ms. Hardware above. |
 | 11 | Rust has no stable wasip3 target yet; jco async output needs JSPI | **Rust part wrong for current stable; JSPI part confirmed** | Pinned rustc 1.97.1 lists `wasm32-wasip3` but cannot install prebuilt artifacts. Current stable rustc 1.100.1 installs it, builds `p3hello`, and `wasmtime run` prints all four expected lines. Node 26.15.0 has neither `WebAssembly.Suspending` nor `WebAssembly.promising`; jco 1.43 output contains unconditional `WebAssembly.promising` use. |
-| 12 | Of 27 host/guest WIT version pairs on Wasmtime 51, only 6 link; enum case or parameter breaks even as a minor version | **Confirmed exactly** | `examples/lesson09/matrix-results.tsv`: 6 links, 21 failures. Linking pairs: host/guest 1.0.0/1.0.0, 1.0.1/1.0.0, 1.1.0/1.0.0, 1.1.0/1.1.0, 0.2.0/0.2.0, 0.2.1/0.2.0. Both enum and parameter variants failed in both directions. |
+| 12 | Of 27 host/guest WIT version pairs on Wasmtime 51, only 6 link; enum case or parameter breaks even as a minor version | **Confirmed exactly** | `course/02-wasmtime-deep-dives/05-wit-api-design/matrix-results.tsv`: 6 links, 21 failures. Linking pairs: host/guest 1.0.0/1.0.0, 1.0.1/1.0.0, 1.1.0/1.0.0, 1.1.0/1.1.0, 0.2.0/0.2.0, 0.2.1/0.2.0. Both enum and parameter variants failed in both directions. |
 | 13 | Wasmtime links imports by semver, but `wasm-tools component targets` only accepts exact versions | **Wrong as written for wasm-tools 1.264.0** | Runtime semver linking confirmed. `targets` exact matching is only the default: 0.2.12 world against a 0.2.9 guest failed by default but `wasm-tools component targets --semver-compatible` exited 0; same for acme:kv 1.1.0 world vs 1.0.0 guest. |
 
 ## Per-lesson validation notes and fixes
@@ -66,6 +67,12 @@ The validation script builds every crate/project under `examples/lesson01` throu
 | 07 | Wizer without `-S cli` failed for missing `wasi:io/poll`; with `-S cli` it succeeded in about 0.15 s. `warm.wasm` 64,454 bytes; snapshot 4,259,131 bytes. Matrix and load results in required claims 7–8. | Corrected sizes/timings and executable/module paths in the displayed host commands. Major correction: `decommit_batch_size(64)` was not a universal win and was consistently slower in this environment. Quiz answer updated. |
 | 08 | Async overlap completed three 300 ms calls in about 302 ms; sync version took 901 ms; stream/future/total behaved as written. WASI 0.3 guest ran by default; `-S p3=n` and `-W component-model-async=n` failed as expected. | Added missing `async-spawn` feature during implementation. Corrected host command paths and added overlap-sync/total/future smoke assertions. `p3hello` needed an explicit `world hello`; copied `wasmtime-wasi` WIT alone did not provide it and its `package.wit` conflicted with the demo package. Corrected stable-target status as above. |
 | 09 | Complete 27-pair matrix reproduced; resource ownership transfer and Rust move-error misuse case reproduced. | Cargo package names cannot contain dots, so guests use underscore names. crates.io has no wasmtime `=51.1`, so examples use `=51.0.1`. Generated `call_run` returns `wasmtime::Error`; host wraps with `Ok(...?)`. Generated resource marker types required the documented raw-rep/downcast workaround in `res-host`. Corrected `targets --semver-compatible` facts. Corrected displayed host executable paths and replaced nonexistent `g100.wasm` in target-check commands with `guest-1.0.0.wasm`. |
+
+## Course-structure and PDF validation
+
+On 2026-12-14 the lessons were reorganized into `course/<part>/<lesson>/README.md` with a `primer.md` per lesson, following the rust-tuts structure and colocating each multi-crate runnable workspace inside its lesson directory. `cargo xtask book` generated and compiled all 12 PDFs (9 lesson PDFs, 2 part PDFs and the complete book) locally with Typst 0.15.1; `sh book/release-assets.sh` collected the release-shaped assets successfully. PDF prose is generated from the validated Markdown, but visual page layout was not manually proofread page by page.
+
+Review-driven PDF/toolchain fixes were also validated locally: external `CARGO_TARGET_DIR` builds succeed because generated Typst sources stay inside the checkout; source links are pinned to the commit being typeset, with builds from source archives falling back to `main` when no git commit exists; long terminal-output lines are soft-wrapped for print without dropping characters, while transcript commands use explicit shell continuations so copied commands remain runnable; `scripts/setup.sh` installs `zip` and also installs the pinned repository toolchain/targets when `RUST_TOOLCHAIN` selects another default; and the release workflow explicitly publishes a matching draft release. A final `./scripts/validate-examples.sh` run exited 0, a clean Ubuntu 24.04 container run of `./scripts/setup.sh` exited 0 with Typst 0.15.1 and zip present, and all 12 final PDFs compiled and opened with nonzero page counts.
 
 ## Things not verified or not directly measured
 

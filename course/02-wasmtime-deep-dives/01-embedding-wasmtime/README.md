@@ -1,6 +1,6 @@
 # Embedding Wasmtime in Rust
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and wasm-tools 1.264.0 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx; the complete host and guest are in `examples/lesson05/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and wasm-tools 1.264.0 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx; the complete host and guest are in `course/02-wasmtime-deep-dives/01-embedding-wasmtime/`.
 
 *Rust and WebAssembly, deep dive 1 of 5*
 
@@ -9,7 +9,7 @@ Parts one to three ran components with `wasmtime run`, `wasmtime serve` and jco.
 Build and run the same evidence with:
 
 ```sh
-cd examples/lesson05
+cd course/02-wasmtime-deep-dives/01-embedding-wasmtime
 cargo build --release -p plugin --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/plugin.wasm -o plugin.wasm
 cargo build --release -p plugin --target wasm32-wasip2
@@ -536,7 +536,7 @@ Caused by:
     1: resource implementation is missing
 ```
 
-There is a version pitfall before even reaching this point. A plain rustc 1.97.1 `wasm32-wasip2` build of the plugin imports WASI 0.2.9, while wasmtime-wasi 51.0.1's linker provides WASI 0.2.12. Those did **not** link here: the first failure was the `pollable` resource implementation. The validated fix in `examples/lesson05/plugin` is to use `wasip2 = "=2.0.2"` (the lockfile records the exact `2.0.2+wasi-0.2.12` build metadata) directly for the environment call inside a `#[cfg(target_os = "wasi")]` block. In this build that makes the component emit the 0.2.12 imports shown above. The `cfg` is essential: without it, the `wasm32-unknown-unknown` build also acquires WASI imports and the no-WASI panic demonstration disappears.
+There is a version pitfall before even reaching this point. A plain rustc 1.97.1 `wasm32-wasip2` build of the plugin imports WASI 0.2.9, while wasmtime-wasi 51.0.1's linker provides WASI 0.2.12. Those did **not** link here: the first failure was the `pollable` resource implementation. The validated fix in `course/02-wasmtime-deep-dives/01-embedding-wasmtime/plugin` is to use `wasip2 = "=2.0.2"` (the lockfile records the exact `2.0.2+wasi-0.2.12` build metadata) directly for the environment call inside a `#[cfg(target_os = "wasi")]` block. In this build that makes the component emit the 0.2.12 imports shown above. The `cfg` is essential: without it, the `wasm32-unknown-unknown` build also acquires WASI imports and the no-WASI panic demonstration disappears.
 
 `wasmtime-wasi` implements all of them. The store's `T` implements `WasiView` (it's in the `Host` code in lesson 3), and one call adds them to the linker. What the plugin may actually do is decided by the `WasiCtx`:
 

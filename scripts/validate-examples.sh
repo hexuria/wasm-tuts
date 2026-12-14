@@ -11,15 +11,15 @@ cleanup() {
     kill "$serve_pid" 2>/dev/null || true
   fi
   if [ -n "$tenant_backup" ] && [ -d "$tenant_backup/tenants" ]; then
-    rm -rf "$ROOT/examples/lesson06/tenants"
-    mv "$tenant_backup/tenants" "$ROOT/examples/lesson06/tenants"
+    rm -rf "$ROOT/course/02-wasmtime-deep-dives/02-multi-tenant-hardening/tenants"
+    mv "$tenant_backup/tenants" "$ROOT/course/02-wasmtime-deep-dives/02-multi-tenant-hardening/tenants"
     rmdir "$tenant_backup" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
 
 step 'lesson 01: core modules, wasm-bindgen and WASI'
-cd "$ROOT/examples/lesson01"
+cd "$ROOT/course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero"
 cargo build --manifest-path add/Cargo.toml --target wasm32-unknown-unknown --release
 cargo build --manifest-path memory/Cargo.toml --target wasm32-unknown-unknown --release
 node scripts/validate.mjs
@@ -30,13 +30,13 @@ cargo build --manifest-path wasi/Cargo.toml --target wasm32-wasip2 --release
 test "$(wasmtime run wasi/target/wasm32-wasip2/release/hello.wasm Yuri)" = 'hello, Yuri from a component'
 
 step 'lesson 02: bytes, validation, imports and memory'
-cd "$ROOT/examples/lesson02"
+cd "$ROOT/course/01-rust-and-webassembly/02-webassembly-hands-on"
 wasm-tools parse wat/square.wat -o wat/square.wasm
 wasm-tools parse wat/memory.wat -o wat/memory.wasm
 node scripts/validate.mjs
 
 step 'lesson 03: wasm-bindgen edge cases and components'
-cd "$ROOT/examples/lesson03"
+cd "$ROOT/course/01-rust-and-webassembly/03-crossing-the-boundary"
 (cd part2 && cargo build --target wasm32-unknown-unknown --release)
 wasm-bindgen --target web --out-dir part2/pkg part2/target/wasm32-unknown-unknown/release/part2.wasm
 node scripts/validate-bindgen.mjs | tee /tmp/lesson03-bindgen.out
@@ -56,7 +56,7 @@ rm -rf shapes/out
 jco transpile shapes/shapes.component.wasm -o shapes/out --name shapes --instantiation async --minify --no-typescript >/dev/null
 
 step 'lesson 04: wac composition and wasmtime serve'
-cd "$ROOT/examples/lesson04"
+cd "$ROOT/course/01-rust-and-webassembly/04-components-that-meet-the-world"
 cargo build --release -p counter --target wasm32-unknown-unknown
 cargo build --release -p memstore --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/counter.wasm -o counter.wasm
@@ -88,7 +88,7 @@ assert one['visits'] == 1 and two['visits'] == 1, (one, two)
 PY
 
 step 'lesson 05: embedding Wasmtime, resources and dynamic calls'
-cd "$ROOT/examples/lesson05"
+cd "$ROOT/course/02-wasmtime-deep-dives/01-embedding-wasmtime"
 cargo build --release -p plugin --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/plugin.wasm -o plugin.wasm
 cargo build --release -p plugin --target wasm32-wasip2
@@ -106,7 +106,7 @@ grep -q 'captured stdout: "1 env vars visible\\nhello, ada, from cli\\n"' /tmp/l
 grep -q 'live rep 0: dyn core::any::Any' /tmp/lesson05-wasi.out
 
 step 'lesson 06: multi-tenant hardening'
-cd "$ROOT/examples/lesson06"
+cd "$ROOT/course/02-wasmtime-deep-dives/02-multi-tenant-hardening"
 cargo build --release -p tenant --target wasm32-wasip2
 cp target/wasm32-wasip2/release/tenant.wasm tenant.wasm
 cargo build --release -p tenant-host
@@ -140,7 +140,7 @@ if [ -n "$tenant_backup" ]; then
 fi
 
 step 'lesson 07: cold start, Wizer and allocator strategies'
-cd "$ROOT/examples/lesson07"
+cd "$ROOT/course/02-wasmtime-deep-dives/03-cold-start-and-scale"
 cargo build --release -p warm --target wasm32-wasip2
 cp target/wasm32-wasip2/release/warm.wasm warm.wasm
 if wasmtime wizer -f init --keep-init-func -o /tmp/lesson07-no-cli.wasm warm.wasm >/tmp/lesson07-wizer-no-cli.out 2>&1; then
@@ -158,7 +158,7 @@ grep -q 'warm-wizer.wasm' /tmp/lesson07-matrix.out
 grep -q 'fresh  1 threads x 100' /tmp/lesson07-load.out
 
 step 'lesson 08: async components and WASI 0.3'
-cd "$ROOT/examples/lesson08"
+cd "$ROOT/course/02-wasmtime-deep-dives/04-async-components-wasi-0-3"
 cargo build --release -p flow --target wasm32-wasip2
 cp target/wasm32-wasip2/release/flow.wasm flow.wasm
 cargo build --release -p flow-host
@@ -183,7 +183,7 @@ fi
 grep -q 'wasi:clocks/monotonic-clock@0.3.0' /tmp/lesson08-p3-off.out
 
 step 'lesson 09: WIT versioning and resources'
-cd "$ROOT/examples/lesson09"
+cd "$ROOT/course/02-wasmtime-deep-dives/05-wit-api-design"
 cargo build --release -p kv_guest_0_2_0 --target wasm32-wasip2
 cargo build --release -p kv_guest_1_0_0 --target wasm32-wasip2
 cargo build --release -p kv_guest_1_1_0 --target wasm32-wasip2

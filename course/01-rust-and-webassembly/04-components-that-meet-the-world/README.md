@@ -1,6 +1,6 @@
 # Components that meet the world
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wit-bindgen 0.64.1, wasip2 2.0.2+wasi-0.2.12, wasm-tools 1.264.0, wac 0.12.1, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS; the composed server is runnable in `examples/lesson04/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wit-bindgen 0.64.1, wasip2 2.0.2+wasi-0.2.12, wasm-tools 1.264.0, wac 0.12.1, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS; the composed server is runnable in `course/01-rust-and-webassembly/04-components-that-meet-the-world/`.
 
 *Rust and WebAssembly, part three*
 
@@ -9,7 +9,7 @@ Part two's components only exported functions. Real ones need things from outsid
 Generated code and addresses differ between versions. Reproduce the full composition with:
 
 ```sh
-cd examples/lesson04
+cd course/01-rust-and-webassembly/04-components-that-meet-the-world
 cargo build --release -p counter --target wasm32-unknown-unknown
 cargo build --release -p memstore --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/counter.wasm -o counter.wasm
@@ -224,7 +224,7 @@ The `store` import is gone: it is satisfied inside. Nothing was merged or relink
 )
 ```
 
-For anything beyond "plug A into B", wac has its own small language. This file (`examples/lesson04/visits.wac`) produces the same wiring (61,975 bytes here; the small difference from `wac plug` is names and metadata):
+For anything beyond "plug A into B", wac has its own small language. This file (`course/01-rust-and-webassembly/04-components-that-meet-the-world/visits.wac`) produces the same wiring (61,975 bytes here; the small difference from `wac plug` is names and metadata):
 
 ```wit
 package demo:composed;

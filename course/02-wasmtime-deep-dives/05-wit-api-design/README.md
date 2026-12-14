@@ -1,6 +1,6 @@
 # WIT API design
 
-> Grounded rewrite, validated on 2026-12-14 with wasmtime 51.0.1, wasm-tools 1.264.0, wit-bindgen 0.64.1 and rustc 1.97.1. The original interactive page is at https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95; the version matrix, resource host and CI-target examples are in `examples/lesson09/`.
+> Grounded rewrite, validated on 2026-12-14 with wasmtime 51.0.1, wasm-tools 1.264.0, wit-bindgen 0.64.1 and rustc 1.97.1. The original interactive page is at https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95; the version matrix, resource host and CI-target examples are in `course/02-wasmtime-deep-dives/05-wit-api-design/`.
 
 *Rust and WebAssembly, deep dive 5 of 5*
 
@@ -11,7 +11,7 @@ wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264, rus
 Reproduce the core evidence with:
 
 ```sh
-cd examples/lesson09
+cd course/02-wasmtime-deep-dives/05-wit-api-design
 cargo build --release -p kv_guest_0_2_0 --target wasm32-wasip2
 cargo build --release -p kv_guest_1_0_0 --target wasm32-wasip2
 cargo build --release -p kv_guest_1_1_0 --target wasm32-wasip2
@@ -24,7 +24,7 @@ wasm-tools component targets ci-world guest-1.0.0.wasm
 wasm-tools component targets --semver-compatible ci-world-0.2.12 guest-1.0.0.wasm
 ```
 
-The complete captured matrix is checked in as `examples/lesson09/matrix-results.tsv` and `matrix-output.txt`.
+The complete captured matrix is checked in as `course/02-wasmtime-deep-dives/05-wit-api-design/matrix-results.tsv` and `matrix-output.txt`.
 
 ## The experiment
 
@@ -267,7 +267,8 @@ world app {
 $ wasm-tools component targets ci-world guest-1.0.0.wasm   # deps at wasi 0.2.9
 exit status 0
 
-$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm   # same world, deps at wasi 0.2.12
+$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm \
+  # same world, deps at wasi 0.2.12
 error: failed to validate encoded bytes
 
 Caused by:
@@ -415,7 +416,7 @@ impl acme::blob::store::Host for Host {
 }
 ```
 
-This is a real version pitfall found during validation: the original draft showed direct typed access through `Resource<BucketData>`, which does not compile against wasmtime 51's generated resource marker. The complete working implementation is `examples/lesson09/res-host/src/main.rs`.
+This is a real version pitfall found during validation: the original draft showed direct typed access through `Resource<BucketData>`, which does not compile against wasmtime 51's generated resource marker. The complete working implementation is `course/02-wasmtime-deep-dives/05-wit-api-design/res-host/src/main.rs`.
 
 ```text
 $ ./target/release/res-host blob.wasm

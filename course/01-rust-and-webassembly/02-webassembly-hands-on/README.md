@@ -1,6 +1,6 @@
 # WebAssembly, hands on
 
-> Grounded rewrite, validated on 2026-12-14 with Node 26.15.0 and wasm-tools 1.264.0. The original interactive page is at https://claude.ai/artifact/8Fsw3vsAkm1nQ2jwoBywLU; the same modules and failure cases are runnable in `examples/lesson02/`.
+> Grounded rewrite, validated on 2026-12-14 with Node 26.15.0 and wasm-tools 1.264.0. The original interactive page is at https://claude.ai/artifact/8Fsw3vsAkm1nQ2jwoBywLU; the same modules and failure cases are runnable in `course/01-rust-and-webassembly/02-webassembly-hands-on/`.
 
 *Interactive lesson*
 
@@ -9,7 +9,7 @@ Five small labs, each one running real WebAssembly. No Rust toolchain is needed 
 **CLI replacement for the browser labs:**
 
 ```sh
-cd examples/lesson02
+cd course/01-rust-and-webassembly/02-webassembly-hands-on
 wasm-tools parse wat/square.wat -o wat/square.wasm
 wasm-tools parse wat/memory.wat -o wat/memory.wasm
 node scripts/validate.mjs
