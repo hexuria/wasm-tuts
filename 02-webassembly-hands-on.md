@@ -4,12 +4,14 @@
 
 *Interactive lesson*
 
-Five small labs, each one running real WebAssembly. No Rust toolchain is needed for this lesson: every module here is assembled byte by byte, so you can see exactly what the engine sees.
+Five small labs, each one running real WebAssembly. No Rust toolchain is needed for this lesson. The first module is assembled byte by byte; the import and memory labs are written in WAT, so assemble them with the already-installed `wasm-tools` before running the Node driver.
 
 **CLI replacement for the browser labs:**
 
 ```sh
 cd examples/lesson02
+wasm-tools parse wat/square.wat -o wat/square.wasm
+wasm-tools parse wat/memory.wat -o wat/memory.wasm
 node scripts/validate.mjs
 ```
 
