@@ -53,6 +53,9 @@ jobs:
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" target/book/release/* --clobber
+            # An existing draft stays unpublished after upload unless it is
+            # explicitly published.
+            gh release edit "$TAG" --draft=false
           else
             gh release create "$TAG" target/book/release/* --title "$title" --notes-file "$notes" --verify-tag
           fi
