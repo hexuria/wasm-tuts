@@ -443,7 +443,7 @@ Panics abort without unwinding, so locks, `RefCell` borrows and std's own panic 
 
 **(b)** 4294967292
 
-The glue converts with `>>> 0` and does no range check, so the bit pattern of -4 arrives as a large unsigned number.
+There is no range check. In the validated glue, `half` passes `n` directly into the wasm call; the JavaScript WebAssembly numeric conversion itself wraps the bit pattern of -4 to 4294967292. The generated `>>> 0` is on the returned u32, not the input.
 
 </details>
 

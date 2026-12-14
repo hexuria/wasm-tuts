@@ -8,7 +8,3 @@ members = [
   "guest/guest-1.1.0",
   "guest/guest-0.2.0",
 ]
-
-[profile.release]
-opt-level = "s"
-lto = true

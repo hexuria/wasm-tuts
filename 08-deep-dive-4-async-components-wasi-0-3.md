@@ -24,7 +24,7 @@ Official sources used for version-sensitive claims: the Bytecode Alliance articl
 
 ## 1. Where WASI 0.3 stands
 
-Short version: the spec is ratified, Wasmtime runs it by default, jco runs it, and Rust guests work through wit-bindgen but not yet through a stable `wasm32-wasip3` target.
+Short version: the spec is ratified, Wasmtime runs it by default, and Rust guests work through wit-bindgen. The pinned rustc 1.97.1 cannot install prebuilt `wasm32-wasip3` artifacts, but current stable rustc 1.100.1 can; jco transpiles async output, though running it here still needs JSPI support that Node 26.15.0 does not expose.
 
 | Piece       | Status                                                                                                                                                                                                                                                                                           | How I know                                                                                                         |
 |-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|

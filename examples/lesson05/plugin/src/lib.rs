@@ -60,6 +60,9 @@ impl Guest for Plugin {
                 panic!("guest panic requested")
             }
             "hello" => {
+                #[cfg(target_os = "wasi")]
+                let vars = wasip2::cli::environment::get_environment().len();
+                #[cfg(not(target_os = "wasi"))]
                 let vars = std::env::vars().count();
                 println!("{vars} env vars visible");
                 let user = std::env::var("PLUGIN_USER").unwrap_or_else(|_| "nobody".to_string());

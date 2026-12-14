@@ -209,7 +209,7 @@ world root {
 }
 ```
 
-The `store` import is gone: it is satisfied inside. Nothing was merged or relinked. `visits.wasm` is 49,270 bytes, a few hundred more than the two inputs together (27,929 and 21,192), because it simply contains both components and a few lines that wire them up. The top level of `wasm-tools print visits.wasm`, with the two nested components elided:
+The `store` import is gone: it is satisfied inside. Nothing was merged or relinked. `visits.wasm` is 61,893 bytes, close to the two inputs together (35,255 and 26,489) plus the wiring and metadata, because it simply contains both components and a few lines that wire them up. The top level of `wasm-tools print visits.wasm`, with the two nested components elided:
 
 ```wat
 (component
@@ -224,7 +224,7 @@ The `store` import is gone: it is satisfied inside. Nothing was merged or relink
 )
 ```
 
-For anything beyond "plug A into B", wac has its own small language. This file produces the same wiring (49,163 bytes, the difference being names and metadata):
+For anything beyond "plug A into B", wac has its own small language. This file (`examples/lesson04/visits.wac`) produces the same wiring (61,975 bytes here; the small difference from `wac plug` is names and metadata):
 
 ```wit
 package demo:composed;

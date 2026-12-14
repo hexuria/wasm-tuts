@@ -44,6 +44,8 @@ cargo build --release -p memstore --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/counter.wasm -o counter.wasm
 wasm-tools component new target/wasm32-unknown-unknown/release/memstore.wasm -o memstore.wasm
 wac plug counter.wasm --plug memstore.wasm -o visits.wasm
+wac compose visits.wac --dep demo:memstore=memstore.wasm --dep demo:counter=counter.wasm -o visits-composed.wasm
+wasm-tools component wit visits-composed.wasm | grep -q 'export demo:visits/counter@0.1.0'
 cargo build --release -p web --target wasm32-wasip2
 cp target/wasm32-wasip2/release/web.wasm web.wasm
 wac plug web.wasm --plug visits.wasm -o site.wasm
@@ -75,6 +77,9 @@ grep -q 'host table: 0 live entries' /tmp/lesson05-basic.out
 grep -q 'host table: 3 live entries' /tmp/lesson05-leak.out
 ./target/release/host --dynamic plugin.wasm 'visit /x' 'big 70000' | tee /tmp/lesson05-dynamic.out
 grep -q 'QuotaExceeded(1024)' /tmp/lesson05-dynamic.out
+SHOW_TABLE=1 ./target/release/host --wasi plugin-wasi.wasm 'hello cli' 'list' | tee /tmp/lesson05-wasi.out
+grep -q 'captured stdout: "1 env vars visible\\nhello, ada, from cli\\n"' /tmp/lesson05-wasi.out
+grep -q 'live rep 0: dyn core::any::Any' /tmp/lesson05-wasi.out
 
 step 'lesson 06: multi-tenant hardening'
 cd "$ROOT/examples/lesson06"
@@ -93,6 +98,12 @@ grep -q 'Trap::Interrupt' /tmp/lesson06-epoch.out
 grep -q 'Trap::CannotEnterComponent' /tmp/lesson06-epoch.out
 ./target/release/tenant-host memory 4 'alloc 1' 'alloc 2' 'alloc 8' 'alloc 1' | tee /tmp/lesson06-memory.out
 grep -q 'refused' /tmp/lesson06-memory.out
+./target/release/tenant-host bench 50000000 | tee /tmp/lesson06-bench.out
+grep -q '^fuel' /tmp/lesson06-bench.out
+rm -rf tenants
+./target/release/tenant-host isolate | tee /tmp/lesson06-isolate.out
+grep -q 'Operation not permitted' /tmp/lesson06-isolate.out
+grep -q 'Trap::Interrupt' /tmp/lesson06-isolate.out
 
 step 'lesson 07: cold start, Wizer and allocator strategies'
 cd "$ROOT/examples/lesson07"

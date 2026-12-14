@@ -72,7 +72,7 @@ Every Wasmtime host is built from the same five pieces. Getting their lifetimes 
 | Type          | What it is                                                                                                                   | Lives                              | Cost here                               |
 |---------------|------------------------------------------------------------------------------------------------------------------------------|------------------------------------|-----------------------------------------|
 | `Engine`      | Compiler settings and the shared code memory. Cheap to clone (it's reference counted) and shared across threads.             | The whole process                  | Created once                            |
-| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 15 to 27 ms to compile the 44,647-byte wrapped plugin on the validation machine |
+| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 15 to 27 ms to compile the 48,340-byte wrapped plugin on the validation machine |
 | `Linker<T>`   | A table from import names to host functions. Holds no instance state, so one linker serves every store.                      | Built once, reused                 | Negligible                              |
 | `Store<T>`    | Owns instances, their linear memories, their handle tables and your `T`. Nothing inside is freed until the store is dropped. | One per tenant, request or session | The unit of isolation                   |
 | `PluginWorld` | The bindings struct `bindgen!` generates. Just indices into a store; every call takes `&mut store`.                          | As long as its store               | 139 to 377 µs to instantiate on the validation machine             |
@@ -481,7 +481,7 @@ $ host plugin.wasm "hello cli"
    …
 ```
 
-Frame 8, `sys::env::unsupported::env`, is the giveaway. Built for `wasm32-wasip2` instead, the same crate becomes a component directly, with sixteen more imports:
+Frame 8, `sys::env::unsupported::env`, is the giveaway. Built for `wasm32-wasip2` instead, the same crate becomes a component directly, with fourteen additional WASI imports:
 
 ```wit
 world root {
@@ -496,20 +496,20 @@ world root {
 world root {
   import demo:host/logging@0.1.0;
   import demo:host/kv@0.1.0;
-  import wasi:io/poll@0.2.9;
-  import wasi:clocks/monotonic-clock@0.2.9;
-  import wasi:io/error@0.2.9;
-  import wasi:io/streams@0.2.9;
-  import wasi:cli/stdout@0.2.9;
-  import wasi:cli/stderr@0.2.9;
-  import wasi:cli/stdin@0.2.9;
-  import wasi:cli/environment@0.2.9;
-  import wasi:cli/exit@0.2.9;
-  import wasi:cli/terminal-input@0.2.9;
-  import wasi:cli/terminal-output@0.2.9;
-  import wasi:cli/terminal-stdin@0.2.9;
-  import wasi:cli/terminal-stdout@0.2.9;
-  import wasi:cli/terminal-stderr@0.2.9;
+  import wasi:io/poll@0.2.12;
+  import wasi:clocks/monotonic-clock@0.2.12;
+  import wasi:io/error@0.2.12;
+  import wasi:io/streams@0.2.12;
+  import wasi:cli/stdout@0.2.12;
+  import wasi:cli/stderr@0.2.12;
+  import wasi:cli/stdin@0.2.12;
+  import wasi:cli/environment@0.2.12;
+  import wasi:cli/exit@0.2.12;
+  import wasi:cli/terminal-input@0.2.12;
+  import wasi:cli/terminal-output@0.2.12;
+  import wasi:cli/terminal-stdin@0.2.12;
+  import wasi:cli/terminal-stdout@0.2.12;
+  import wasi:cli/terminal-stderr@0.2.12;
 
   export demo:host/plugin@0.1.0;
 }
@@ -517,17 +517,19 @@ world root {
 }
 ```
 
-Those come from std, not from our code, and our linker doesn't have them yet:
+Those come from the Rust target/support crates, not from imports we wrote in `wit/host.wit`, and our linker doesn't have them yet:
 
 ```text
 $ host plugin-wasi.wasm "hello cli"
-compiled plugin-wasi.wasm in 37.508749ms
-Error: component imports instance `wasi:io/poll@0.2.9`, but a matching implementation was not found in the linker
+compiled plugin-wasi.wasm in 35.196649ms
+Error: component imports instance `wasi:io/poll@0.2.12`, but a matching implementation was not found in the linker
 
 Caused by:
     0: instance export `pollable` has the wrong type
     1: resource implementation is missing
 ```
+
+There is a version pitfall before even reaching this point. A plain rustc 1.97.1 `wasm32-wasip2` build of the plugin imports WASI 0.2.9, while wasmtime-wasi 51.0.1's linker provides WASI 0.2.12. Those did **not** link here: the first failure was the `pollable` resource implementation. The validated fix in `examples/lesson05/plugin` is to use `wasip2 = "=2.0.2"` (the lockfile records the exact `2.0.2+wasi-0.2.12` build metadata) directly for the environment call inside a `#[cfg(target_os = "wasi")]` block. In this build that makes the component emit the 0.2.12 imports shown above. The `cfg` is essential: without it, the `wasm32-unknown-unknown` build also acquires WASI imports and the no-WASI panic demonstration disappears.
 
 `wasmtime-wasi` implements all of them. The store's `T` implements `WasiView` (it's in the `Host` code in lesson 3), and one call adds them to the linker. What the plugin may actually do is decided by the `WasiCtx`:
 
