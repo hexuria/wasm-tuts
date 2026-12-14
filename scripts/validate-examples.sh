@@ -17,6 +17,8 @@ test "$(wasmtime run wasi/target/wasm32-wasip2/release/hello.wasm Yuri)" = 'hell
 
 step 'lesson 02: bytes, validation, imports and memory'
 cd "$ROOT/examples/lesson02"
+wasm-tools parse wat/square.wat -o wat/square.wasm
+wasm-tools parse wat/memory.wat -o wat/memory.wasm
 node scripts/validate.mjs
 
 step 'lesson 03: wasm-bindgen edge cases and components'
