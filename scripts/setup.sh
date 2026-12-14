@@ -5,7 +5,8 @@ set -euo pipefail
 # Rust is pinned to the stable 1.97.1 release because the tutorials record
 # version-sensitive generated code and output for that compiler line.
 
-RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-1.97.1}"
+PINNED_RUST_TOOLCHAIN=1.97.1
+RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-$PINNED_RUST_TOOLCHAIN}"
 NODE_VERSION="${NODE_VERSION:-26.15.0}"
 WASM_BINDGEN_VERSION="${WASM_BINDGEN_VERSION:-0.2.130}"
 WASM_TOOLS_VERSION="${WASM_TOOLS_VERSION:-1.264.0}"
@@ -44,6 +45,12 @@ source "$HOME/.cargo/env" 2>/dev/null || export PATH="$HOME/.cargo/bin:$PATH"
 rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
 rustup default "$RUST_TOOLCHAIN"
 rustup target add --toolchain "$RUST_TOOLCHAIN" wasm32-unknown-unknown wasm32-wasip2
+# rust-toolchain.toml intentionally pins repository commands to the validated
+# compiler even when setup is asked to install a different default toolchain.
+if [[ "$RUST_TOOLCHAIN" != "$PINNED_RUST_TOOLCHAIN" ]]; then
+  rustup toolchain install "$PINNED_RUST_TOOLCHAIN" --profile minimal
+  rustup target add --toolchain "$PINNED_RUST_TOOLCHAIN" wasm32-unknown-unknown wasm32-wasip2
+fi
 
 fetch() {
   curl -fL --retry 3 --retry-delay 2 -o "$1" "$2"
@@ -139,9 +146,12 @@ fi
 
 printf '\nInstalled versions:\n'
 printf 'rustup: '; rustup --version | head -1
-printf 'rustc: '; rustc --version
-printf 'cargo: '; cargo --version
+printf 'rustc: '; rustup run "$RUST_TOOLCHAIN" rustc --version
+printf 'cargo: '; rustup run "$RUST_TOOLCHAIN" cargo --version
 printf 'rust targets: '; rustup target list --installed --toolchain "$RUST_TOOLCHAIN" | tr '\n' ' '; echo
+if [[ "$RUST_TOOLCHAIN" != "$PINNED_RUST_TOOLCHAIN" ]]; then
+  printf 'repository rust targets (%s): ' "$PINNED_RUST_TOOLCHAIN"; rustup target list --installed --toolchain "$PINNED_RUST_TOOLCHAIN" | tr '\n' ' '; echo
+fi
 printf 'node: '; node --version
 printf 'npm: '; npm --version
 printf 'jco: '; jco --version
