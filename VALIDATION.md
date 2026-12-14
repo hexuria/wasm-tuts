@@ -72,6 +72,8 @@ The validation script builds every crate/project under `course/01-rust-and-webas
 
 On 2026-12-14 the lessons were reorganized into `course/<part>/<lesson>/README.md` with a `primer.md` per lesson, following the rust-tuts structure and colocating each multi-crate runnable workspace inside its lesson directory. `cargo xtask book` generated and compiled all 12 PDFs (9 lesson PDFs, 2 part PDFs and the complete book) locally with Typst 0.15.1; `sh book/release-assets.sh` collected the release-shaped assets successfully. PDF prose is generated from the validated Markdown, but visual page layout was not manually proofread page by page.
 
+Review-driven PDF/toolchain fixes were also validated locally: external `CARGO_TARGET_DIR` builds succeed because generated Typst sources stay inside the checkout; source links are pinned to the commit being typeset; long terminal-output lines are soft-wrapped for print without dropping characters; `scripts/setup.sh` installs `zip` and also installs the pinned repository toolchain/targets when `RUST_TOOLCHAIN` selects another default; and the release workflow explicitly publishes a matching draft release. A final `./scripts/validate-examples.sh` run exited 0, and a clean Ubuntu 24.04 container run of `./scripts/setup.sh` exited 0 with Typst 0.15.1 and zip present.
+
 ## Things not verified or not directly measured
 
 - The original browser-hosted interactive artifacts were not rerun in a browser. Each lesson now has CLI/Node/host equivalents; browser behavior may differ by engine.
