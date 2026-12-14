@@ -49,6 +49,8 @@ wasm-tools component new shapes/target/wasm32-unknown-unknown/release/shapes.was
 test "$(wasm-tools component wit shapes/target/wasm32-wasip2/release/shapes.wasm | grep -c '^  import')" = 14
 test "$(wasm-tools component wit shapes/shapes.component.wasm | grep -c '^  import')" = 0
 test "$(wasmtime run --invoke 'area(circle(2.0))' shapes/shapes.component.wasm)" = '12.566370614359172'
+test "$(wasmtime run --invoke 'area(rect((3.0, 4.0)))' shapes/shapes.component.wasm)" = '12'
+test "$(wasmtime run --invoke 'parse-shape("rect 3 4")' shapes/shapes.component.wasm)" = 'ok(rect((3, 4)))'
 wasmtime run --invoke 'parse-shape("hexagon 1")' shapes/shapes.component.wasm | grep -F 'can' | grep -F 'hexagon 1' >/dev/null
 rm -rf shapes/out
 jco transpile shapes/shapes.component.wasm -o shapes/out --name shapes --instantiation async --minify --no-typescript >/dev/null

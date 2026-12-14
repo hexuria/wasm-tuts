@@ -335,13 +335,13 @@ Run the same command on the wasip2 build and you get fourteen `import wasi:…@0
 Wasmtime can call an export directly. `--invoke` takes the call written in WAVE, a text syntax for component values. Output from Wasmtime 51, on either build:
 
 ```sh
-$ wasmtime run --invoke 'area(circle(2.0))' shapes.wasm
+$ wasmtime run --invoke 'area(circle(2.0))' shapes.component.wasm
 12.566370614359172
-$ wasmtime run --invoke 'area(rect((3.0, 4.0)))' shapes.wasm
+$ wasmtime run --invoke 'area(rect((3.0, 4.0)))' shapes.component.wasm
 12
-$ wasmtime run --invoke 'parse-shape("rect 3 4")' shapes.wasm
+$ wasmtime run --invoke 'parse-shape("rect 3 4")' shapes.component.wasm
 ok(rect((3, 4)))
-$ wasmtime run --invoke 'parse-shape("hexagon 1")' shapes.wasm
+$ wasmtime run --invoke 'parse-shape("hexagon 1")' shapes.component.wasm
 err("can\'t read a shape from \"hexagon 1\"")
 ```
 
