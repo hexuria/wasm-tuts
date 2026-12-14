@@ -1,12 +1,27 @@
 # Components that meet the world
 
-> Markdown export of the interactive page at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wit-bindgen 0.64.1, wasip2 2.0.2+wasi-0.2.12, wasm-tools 1.264.0, wac 0.12.1, Wasmtime 51.0.1 and jco 1.43.0. The original interactive page is at https://claude.ai/artifact/QKviXryz3VgUotPeFr1pKS; the composed server is runnable in `examples/lesson04/`.
 
 *Rust and WebAssembly, part three*
 
 Part two's components only exported functions. Real ones need things from outside: storage, other components, an HTTP server. Here a Rust counter imports its storage, gets composed with a Rust store into one component, and then sits behind a `wasi:http` handler you can send requests to, right in this page.
 
-Built with rustc 1.97, wit-bindgen 0.64.1, the wasip2 crate 2.0.2 (WASI 0.2.12), wasm-tools 1.264, wac 0.12.1, wasmtime 51.0.1, jco 1.43 and preview2-shim 0.32. Generated code and addresses differ between versions.
+Generated code and addresses differ between versions. Reproduce the full composition with:
+
+```sh
+cd examples/lesson04
+cargo build --release -p counter --target wasm32-unknown-unknown
+cargo build --release -p memstore --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/counter.wasm -o counter.wasm
+wasm-tools component new target/wasm32-unknown-unknown/release/memstore.wasm -o memstore.wasm
+wac plug counter.wasm --plug memstore.wasm -o visits.wasm
+cargo build --release -p web --target wasm32-wasip2
+cp target/wasm32-wasip2/release/web.wasm web.wasm
+wac plug web.wasm --plug visits.wasm -o site.wasm
+wasmtime serve -S cli --addr 127.0.0.1:8080 site.wasm
+```
+
+Validated artifact sizes here: counter 35,255 bytes, memstore 26,489, visits 61,893, web 130,838 and site 197,443.
 
 ## Part A: a component that needs something
 
@@ -369,7 +384,7 @@ cargo build --release -p web --target wasm32-wasip2
 wac plug web.wasm --plug visits.wasm -o site.wasm
 ```
 
-`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 160,885 bytes. Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
+`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 197,443 bytes in this validated build (the original 160,885-byte figure did not reproduce). Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
 
 ## 7. Running on wasmtime serve
 
@@ -418,10 +433,10 @@ Now the counter:
 ```sh
 $ curl localhost:8080/visits/docs
 {"page":"/docs","visits":1}
-$ curl localhost:8080/visits/Docs/
-{"page":"/Docs/","visits":1}
-$ curl localhost:8080/visits
-no visits yet
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":1}
+$ curl localhost:8080/visits/about
+{"page":"/about","visits":1}
 ```
 
 The count never moves, and the counter isn't broken. wasmtime 51's `--max-instance-reuse-count` defaults to 1 for WASIp2 components, so every request runs in a brand-new instance whose memstore starts empty. Allow reuse and the same three requests count:
@@ -430,10 +445,10 @@ The count never moves, and the counter isn't broken. wasmtime 51's `--max-instan
 $ wasmtime serve -S cli --max-instance-reuse-count 100 site.wasm
 $ curl localhost:8080/visits/docs
 {"page":"/docs","visits":1}
-$ curl localhost:8080/visits/Docs/
-{"page":"/Docs/","visits":2}
-$ curl localhost:8080/visits
-   2  /docs
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":2}
+$ curl localhost:8080/visits/docs
+{"page":"/docs","visits":3}
 ```
 
 Wait two seconds and the next request says 1 again: an idle instance is dropped after `--idle-instance-timeout`, 1 second by default. The help text gives different defaults for WASIp3 components (reuse up to 128 requests, 16 at once), because WASIp3 handlers can be called concurrently. The lesson holds for any host: memory inside an instance is a cache at best. State that must survive belongs behind an import the host keeps, which is exactly what the `store` interface makes room for.
