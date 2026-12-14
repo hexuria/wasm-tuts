@@ -21,7 +21,7 @@ wac plug web.wasm --plug visits.wasm -o site.wasm
 wasmtime serve -S cli --addr 127.0.0.1:8080 site.wasm
 ```
 
-Validated artifact sizes here: counter 35,255 bytes, memstore 26,489, visits 61,893, web 130,838 and site 197,443.
+Validated artifact sizes here: counter 35,255 bytes, memstore 26,489, visits 61,893, web 129,903 and site 196,508.
 
 ## Part A: a component that needs something
 
@@ -302,7 +302,7 @@ The `wasip2` crate ships the WASI 0.2 bindings already generated, including an `
 // Our own import: the visit counter, from demo:visits.
 wit_bindgen::generate!({ world: "web-imports", path: "../wit" });
 
-use std::io::{Read, Write};
+use std::io::Write;
 use wasip2::exports::http::incoming_handler::Guest;
 use wasip2::http::types::{
     Fields, IncomingRequest, Method, OutgoingBody, OutgoingResponse, ResponseOutparam,
@@ -327,15 +327,31 @@ impl Guest for Web {
             }
 
             (Method::Post, "/echo") => {
+                const MAX_ECHO_BYTES: usize = 1024 * 1024;
                 let incoming = request.consume().expect("body taken once");
                 let mut stream = incoming.stream().expect("stream taken once");
                 let mut bytes = Vec::new();
-                stream.read_to_end(&mut bytes).unwrap();
+                let mut chunk = [0_u8; 8192];
+                let mut too_large = false;
+                loop {
+                    // Fully qualified because the generated resource also has an inherent read(len).
+                    let n = std::io::Read::read(&mut stream, &mut chunk).unwrap();
+                    if n == 0 { break; }
+                    if bytes.len() + n > MAX_ECHO_BYTES {
+                        too_large = true;
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk[..n]);
+                }
                 drop(stream);   // a child resource: it must go before its parent,
                 drop(incoming); // or dropping the body traps
-                let text = String::from_utf8_lossy(&bytes);
-                (200, "text/plain", format!("{} bytes, reversed: {}\n",
-                    bytes.len(), text.chars().rev().collect::<String>()))
+                if too_large {
+                    (413, "text/plain", format!("echo body is limited to {MAX_ECHO_BYTES} bytes\n"))
+                } else {
+                    let text = String::from_utf8_lossy(&bytes);
+                    (200, "text/plain", format!("{} bytes, reversed: {}\n",
+                        bytes.len(), text.chars().rev().collect::<String>()))
+                }
             }
 
             (Method::Get, "/visits") => {
@@ -384,7 +400,7 @@ cargo build --release -p web --target wasm32-wasip2
 wac plug web.wasm --plug visits.wasm -o site.wasm
 ```
 
-`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 197,443 bytes in this validated build (the original 160,885-byte figure did not reproduce). Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
+`site.wasm` is the whole server: handler, counter and store, three Rust components in one file of 196,508 bytes in this validated build (the original 160,885-byte figure did not reproduce). Its world imports only WASI and exports only the handler. Two details in the code above are there because of the resource rules: the request body's stream is dropped before the body, and the response's output stream lives in its own block so it's gone before `OutgoingBody::finish`.
 
 ## 7. Running on wasmtime serve
 
@@ -418,13 +434,15 @@ $ curl -X POST --data 'hello wasm' localhost:8080/echo
 
 $ curl localhost:8080/headers
 accept: */*
-user-agent: curl/8.5.0
+user-agent: curl/7.81.0
 
 $ curl -X DELETE localhost:8080/nope
 no route for Method::Delete /nope
 ```
 
 The body length isn't known up front because the handler streams it, so the response is chunked. curl's `Host` header doesn't appear in `/headers`: wasmtime doesn't pass it on as a header, and a handler reads the host from `request.authority()` instead.
+
+**Addition — bound streaming input.** The first draft buffered all of `/echo` before reversing it. That is fine for a ten-byte demo and wrong for a network service: any client could make the instance allocate until it trapped. The validated implementation now reads in 8 KiB chunks and returns 413 after 1 MiB. Small-request output is unchanged; a 1,048,577-byte body returned `413` and `echo body is limited to 1048576 bytes` in validation.
 
 ### Every request gets a fresh instance
 

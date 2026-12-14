@@ -1,6 +1,6 @@
 wit_bindgen::generate!({ world: "web-imports", path: "../wit" });
 
-use std::io::{Read, Write};
+use std::io::Write;
 use wasip2::exports::http::incoming_handler::Guest;
 use wasip2::http::types::{
     Fields, IncomingRequest, Method, OutgoingBody, OutgoingResponse, ResponseOutparam,
@@ -26,18 +26,39 @@ impl Guest for Web {
                 (200, "text/plain", if shout { msg.to_uppercase() } else { msg })
             }
             (Method::Post, "/echo") => {
+                const MAX_ECHO_BYTES: usize = 1024 * 1024;
                 let incoming = request.consume().expect("body taken once");
                 let mut stream = incoming.stream().expect("stream taken once");
                 let mut bytes = Vec::new();
-                stream.read_to_end(&mut bytes).unwrap();
+                let mut chunk = [0_u8; 8192];
+                let mut too_large = false;
+                loop {
+                    let n = std::io::Read::read(&mut stream, &mut chunk).unwrap();
+                    if n == 0 {
+                        break;
+                    }
+                    if bytes.len() + n > MAX_ECHO_BYTES {
+                        too_large = true;
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk[..n]);
+                }
                 drop(stream);
                 drop(incoming);
-                let text = String::from_utf8_lossy(&bytes);
-                (
-                    200,
-                    "text/plain",
-                    format!("{} bytes, reversed: {}\n", bytes.len(), text.chars().rev().collect::<String>()),
-                )
+                if too_large {
+                    (
+                        413,
+                        "text/plain",
+                        format!("echo body is limited to {MAX_ECHO_BYTES} bytes\n"),
+                    )
+                } else {
+                    let text = String::from_utf8_lossy(&bytes);
+                    (
+                        200,
+                        "text/plain",
+                        format!("{} bytes, reversed: {}\n", bytes.len(), text.chars().rev().collect::<String>()),
+                    )
+                }
             }
             (Method::Get, "/visits") => {
                 let lines: String = demo::visits::counter::top(5)

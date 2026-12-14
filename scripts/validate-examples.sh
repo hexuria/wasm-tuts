@@ -67,9 +67,15 @@ cp target/wasm32-wasip2/release/web.wasm web.wasm
 wac plug web.wasm --plug visits.wasm -o site.wasm
 wasmtime serve -S cli --addr 127.0.0.1:18091 site.wasm >/tmp/lesson04-serve.log 2>&1 &
 serve_pid=$!
-trap 'kill "$serve_pid" 2>/dev/null || true' EXIT
 for _ in $(seq 1 50); do curl -fsS 127.0.0.1:18091/visits/docs >/tmp/lesson04-first.json 2>/dev/null && break; sleep .1; done
 curl -fsS 127.0.0.1:18091/visits/docs >/tmp/lesson04-second.json
+curl -fsS '127.0.0.1:18091/hello/yuri?shout=1' | grep -qx 'HELLO, YURI!'
+curl -fsS -X POST --data 'hello wasm' 127.0.0.1:18091/echo | grep -qx '10 bytes, reversed: msaw olleh'
+curl -fsS 127.0.0.1:18091/headers | grep -q '^user-agent: curl/'
+curl -sS -X DELETE 127.0.0.1:18091/nope | grep -qx 'no route for Method::Delete /nope'
+python3 -c 'import sys; sys.stdout.write("x" * 1048577)' >/tmp/lesson04-big-body
+test "$(curl -sS -o /tmp/lesson04-big-response -w '%{http_code}' -X POST --data-binary @/tmp/lesson04-big-body 127.0.0.1:18091/echo)" = 413
+grep -qx 'echo body is limited to 1048576 bytes' /tmp/lesson04-big-response
 kill "$serve_pid" 2>/dev/null || true
 wait "$serve_pid" 2>/dev/null || true
 python3 - <<'PY'
