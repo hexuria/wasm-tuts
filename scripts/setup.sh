@@ -34,7 +34,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 "${SUDO[@]}" apt-get update
 "${SUDO[@]}" apt-get install -y --no-install-recommends \
-  ca-certificates curl xz-utils tar gzip git build-essential pkg-config file python3
+  ca-certificates curl xz-utils tar gzip git build-essential pkg-config file python3 zip
 
 if ! command -v rustup >/dev/null 2>&1; then
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
