@@ -1,0 +1,294 @@
+
+== toolchain on PATH ==
+node v26.15.0 at /usr/local/bin/node; jco 1.43.0
+
+== lesson 01: core modules, wasm-bindgen and WASI ==
+    Finished `release` profile [optimized] target(s) in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.00s
+add.wasm bytes=356
+add(2,3)=5
+add(2147483647,1)=-2147483648
+first64hex=00 61 73 6d 01 00 00 00 01 07 01 60 02 7f 7f 01 7f 03 02 01 00 04 05 01 70 01 01 01 05 03 01 00 10 06 09 01 7f 01 41 80 80 c0 00 0b 07 10 02 06 6d 65 6d 6f 72 79 02 00 03 61 64 64 00 00 0a 09
+memory.wasm bytes=23099
+alloc_ptr=1114120 count_vowels(WebAssembly)=3
+memory_bytes=1179648
+    Finished `release` profile [optimized] target(s) in 0.01s
+greet(Yuri)=Hello, Yuri!
+generated_bytes=25317
+    Finished `release` profile [optimized] target(s) in 0.00s
+
+== lesson 02: bytes, validation, imports and memory ==
+hand_add_bytes=41
+hand_add(2,3)=5
+hand_add(2147483647,1)=-2147483648
+corrupt_magic=CompileError: WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 00 62 73 6d @+0
+square(9)=81 host_log=81
+missing_import=TypeError: WebAssembly.instantiate(): Import #0 "env": module is not an object or function
+memory_initial=Hello, wasm!
+after_poke=Jello, wasm!
+js_write_addr16=33 memory_bytes=65536
+
+== lesson 03: wasm-bindgen edge cases and components ==
+    Finished `release` profile [optimized] target(s) in 0.02s
+greet(Yuri)="Hello, Yuri!"
+half(-4)=2147483646
+half(4294967295)=2147483647
+parse_port("443")=443
+parse_port("65536") threw Error: port must be 0..=65535
+parse_port("x") threw Error: not a number: invalid digit found in string
+counter.bump()=1
+counter.count=1
+counter.finish()="clicks: 1"
+counter.bump() after finish threw Error: null pointer passed to rust
+get_item([1],2) first panic threw RuntimeError: unreachable
+half(8) after panic=4
+install_panic_hook() after panic threw RuntimeError: unreachable
+half(10) after hook attempt=5
+    Finished `release` profile [optimized] target(s) in 0.02s
+    Finished `release` profile [optimized] target(s) in 0.02s
+
+== lesson 04: wac composition and wasmtime serve ==
+    Finished `release` profile [optimized] target(s) in 0.02s
+    Finished `release` profile [optimized] target(s) in 0.02s
+    Finished `release` profile [optimized] target(s) in 0.02s
+
+== lesson 05: embedding Wasmtime, resources and dynamic calls ==
+    Finished `release` profile [optimized] target(s) in 0.05s
+    Finished `release` profile [optimized] target(s) in 0.05s
+    Finished `release` profile [optimized] target(s) in 0.12s
+compiled plugin.wasm in 19.458973ms
+instantiated in 146.077µs
+handle("visit /")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] / has 1 visits
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/: 1")
+  host table: 0 live entries
+handle("visit /")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] / has 2 visits
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/: 2")
+  host table: 0 live entries
+handle("list stats")
+  [host] open("stats") -> table rep 0
+  [host] keys() on rep 0, owned: false
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/")
+  host table: 0 live entries
+compiled plugin.wasm in 18.301564ms
+instantiated in 90.283µs
+handle("leak 3")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [host] open("stats") -> table rep 1
+  [guest log Level::Debug] guest holds handle 2
+  [host] open("stats") -> table rep 2
+  [guest log Level::Debug] guest holds handle 3
+  -> Ok("leaked 3 handles")
+  host table: 3 live entries
+handle("list stats")
+  [host] open("stats") -> table rep 3
+  [host] keys() on rep 3, owned: false
+  [host] drop bucket "stats" (table rep 3)
+  -> Ok("")
+  host table: 3 live entries
+compiled plugin.wasm in 18.326704ms
+import demo:host/logging@0.1.0
+import demo:host/kv@0.1.0
+export demo:host/plugin@0.1.0
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] /x has 1 visits
+  [host] drop bucket "stats" (table rep 0)
+handle("visit /x") -> Result(Ok(Some(String("/x: 1"))))
+  [host] open("stats") -> table rep 0
+  [host] drop bucket "stats" (table rep 0)
+handle("big 70000") -> Result(Err(Some(String("Error::QuotaExceeded(1024)"))))
+compiled plugin-wasi.wasm in 34.728512ms
+instantiated in 156.489µs
+handle("hello cli")
+  -> Ok("said hello to ada")
+  host table: 1 live entries
+handle("list")
+  [host] open("stats") -> table rep 1
+  [host] keys() on rep 1, owned: false
+  [host] drop bucket "stats" (table rep 1)
+  -> Ok("")
+  host table: 1 live entries
+  live rep 0: dyn core::any::Any
+captured stdout: "1 env vars visible\nhello, ada, from cli\n"
+
+== lesson 06: multi-tenant hardening ==
+    Finished `release` profile [optimized] target(s) in 0.05s
+warning: unused `std::result::Result` that must be used
+   --> tenant-host/src/main.rs:303:21
+    |
+303 |                     r?;
+    |                     ^^
+    |
+    = note: this `Result` may be an `Err` variant, which should be handled
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+help: use `let _ = ...` to ignore the resulting value
+    |
+303 |                     let _ = r?;
+    |                     +++++++
+
+warning: `tenant-host` (bin "tenant-host") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.11s
+instance 334 failed: maximum concurrent limit of 1000 for core instances reached
+333 instances live
+after dropping one store: instantiated
+"work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.95ms
+  [deadline] reached at 50ms, interrupting
+"spin" -> Trap::Interrupt (error while executing at wasm backtrace:
+    0:   0x45dc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: interrupt
+) after 48.49ms
+"work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 5.78µs
+  [limiter] memory 0 KiB -> 1088 KiB: allowed
+  [limiter] memory 1088 KiB -> 2112 KiB: allowed
+"alloc 1" -> Ok("allocated 1 MiB, linear memory is now 2 MiB") in 346.42µs
+  [limiter] memory 2112 KiB -> 3136 KiB: allowed
+"alloc 2" -> Ok("allocated 2 MiB, linear memory is now 3 MiB") in 452.17µs
+  [limiter] memory 3136 KiB -> 9280 KiB: refused
+  [limiter] memory 3136 KiB -> 11392 KiB: refused
+"alloc 8" -> Trap::UnreachableCodeReached (error while executing at wasm backtrace:
+    0:   0xd657 - tenant.wasm!abort
+    1:   0xa295 - tenant.wasm!std[3284c222fc8728bd]::sys::pal::wasi::abort_internal
+    2:   0xa28b - tenant.wasm!std[3284c222fc8728bd]::process::abort
+    3:   0xae8e - tenant.wasm!std[3284c222fc8728bd]::alloc::rust_oom::{closure#0}
+    4:   0xae7a - tenant.wasm!std[3284c222fc8728bd]::sys::backtrace::__rust_end_short_backtrace::<std[3284c222fc8728bd]::alloc::rust_oom::{closure#0}, !>
+    5:   0xb573 - tenant.wasm!std[3284c222fc8728bd]::alloc::rust_oom
+    6:   0x76ed - tenant.wasm!__rustc[6ef78fba13ac776c]::__rust_alloc_error_handler
+    7:   0x3b2a - tenant.wasm!alloc[20c66d48a906c4a6]::alloc::handle_alloc_error
+    8:   0x1c32 - tenant.wasm!alloc[20c66d48a906c4a6]::raw_vec::handle_error
+    9:   0x50fe - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: wasm `unreachable` instruction executed
+) after 371.06µs
+"alloc 1" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 1.36µs
+no interruption  best of 15: 74.64ms
+fuel             best of 15: 73.20ms
+epoch            best of 15: 72.90ms
+on-demand  20000 store+instantiate: 12.86µs each
+pooling  20000 store+instantiate: 13.33µs each
+  [guest log Level::Info] tenant a here
+[   1 ms] tenant a: "hello x" -> Ok("hello a") (651µs)
+[   1 ms] tenant a: "whoami" -> Ok("a") (1µs)
+  [guest log Level::Info] tenant b here
+[   1 ms] tenant b: "hello x" -> Ok("hello b") (78µs)
+[   1 ms] tenant b: "whoami" -> Ok("b") (2µs)
+[   4 ms] tenant a: "ls /data" -> Ok("secret.txt") (3ms)
+[   4 ms] tenant b: "read /data/secret.txt" -> Ok("b's secret") (2ms)
+[   4 ms] tenant a: "read /data/secret.txt" -> Ok("a's secret") (148µs)
+[   4 ms] tenant a: "read /data/../b/secret.txt" -> Err("read /data/../b/secret.txt: Operation not permitted (os error 63)") (19µs)
+[   4 ms] tenant a: "ls /" -> Err("ls /: No such file or directory (os error 44)") (2µs)
+[   4 ms] tenant b: "read /data/note.txt" -> Err("read /data/note.txt: No such file or directory (os error 44)") (145µs)
+[   4 ms] tenant a: "write /data/note.txt hi from a" -> Ok("wrote 9 bytes to /data/note.txt") (169µs)
+[  45 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (41ms)
+[  87 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (42ms)
+[ 117 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (30ms)
+[ 147 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (30ms)
+[ 203 ms] tenant a: "spin" -> Trap::Interrupt (error while executing at wasm backtrace:
+    0:   0x45dc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: interrupt
+) (199ms)
+[ 203 ms] tenant a: "whoami" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) (7µs)
+
+== lesson 07: cold start, Wizer and allocator strategies ==
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.13s
+Engine::default()                              0.196 ms
+Component::new (62 KiB of wasm)               26.487 ms
+engine.precompile_component (-> 173 KiB)      21.927 ms
+Component::deserialize_file (mmap .cwasm)      0.256 ms
+Linker::new + add WASI                         0.138 ms
+Store::new + Service::instantiate              0.166 ms
+linker.instantiate_pre (once)                  0.011 ms
+Store::new + ServicePre::instantiate           0.037 ms
+first request                                118.287 ms
+  -> 33554393 prime: true (sieve was built just now)
+second request, same instance                  0.011 ms
+  -> 1000003 prime: true (sieve was ready)
+component         allocator             instantiate instantiate + request
+warm.wasm         on-demand                 12.5 µs        118.506 ms
+warm.wasm         on-demand-no-cow          20.0 µs         98.334 ms
+warm.wasm         pooling                   12.1 µs        116.116 ms
+warm-wizer.wasm   on-demand                 13.7 µs          0.033 ms
+warm-wizer.wasm   on-demand-no-cow        1640.4 µs          1.698 ms
+warm-wizer.wasm   pooling                   14.1 µs          0.028 ms
+fresh  1 threads x 100 on warm-wizer.wasm (pooling):    18964 req/s   p50     29.4 µs   p99   1826.3 µs   max   1826.3 µs
+       last thread's final "count": this instance has served 1 requests (sieve was ready)
+
+== lesson 08: async components and WASI 0.3 ==
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.13s
+  301 ms  a: started at 0 ms, done at 301 ms
+  301 ms  b: started at 0 ms, done at 301 ms
+  301 ms  c: started at 0 ms, done at 301 ms
+  901 ms  a: started at 0 ms, done at 300 ms
+  901 ms  b: started at 300 ms, done at 601 ms
+  901 ms  c: started at 601 ms, done at 901 ms
+    0 ms  ticks() returned a stream
+  201 ms  item 1
+  402 ms  item 2
+  604 ms  item 3
+  805 ms  item 4
+ 1007 ms  item 5
+ 1007 ms  stream ended
+1000 calls of a 200 ms wait on one instance: 206 ms
+last: #999: started at 3 ms, done at 206 ms
+    Finished `release` profile [optimized] target(s) in 0.09s
+ 101 ms  the 100 ms wait finished
+ 200 ms  the 200 ms wait finished
+ 301 ms  the 300 ms wait finished
+ 301 ms  all three done
+node v26.15.0: WebAssembly.Suspending is function, WebAssembly.promising is function
+  a: started at 16 ms, done at 323 ms
+  b: started at 41 ms, done at 346 ms
+  c: started at 19 ms, done at 325 ms
+async slow-echo x3: 333 ms
+  a: started at 347 ms, done at 647 ms
+  b: started at 648 ms, done at 949 ms
+  c: started at 949 ms, done at 1249 ms
+sync slow-echo-sync x3: 904 ms
+jco async output ran on JSPI: async calls overlapped, sync calls did not
+
+== lesson 09: WIT versioning and resources ==
+    Finished `release` profile [optimized] target(s) in 0.07s
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.67s
+guest built against acme:kv@1.0.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+27 pairs, 6 link
+matrix matches matrix-results.tsv
+    Finished `release` profile [optimized] target(s) in 0.06s
+    Finished `release` profile [optimized] target(s) in 0.13s
+host:  bucket constructor -> rep 0
+host:  bucket constructor -> rep 1
+guest: made a and b, live buckets = 2
+host:  copy-into got src as borrow (rep 0), dst as borrow (rep 1)
+guest: after copy-into, b.len() = 2, live = 2
+host:  archive got b as own (rep 1)
+guest: archived 2 entries, live = 1
+host:  drop called for bucket "a"
+guest: dropped a, live = 0
+host:  after run: archived = [("b", 2)]
+
+== all example smoke validations passed ==
+
+real	0m28.420s
+user	0m25.996s
+sys	0m3.386s

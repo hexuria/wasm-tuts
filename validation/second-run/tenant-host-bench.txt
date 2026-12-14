@@ -1,0 +1,18 @@
+$ ./target/release/tenant-host bench 50000000   # run 1 (inside validate-examples.sh)
+no interruption  best of 15: 73.44ms
+fuel             best of 15: 73.17ms
+epoch            best of 15: 74.06ms
+on-demand  20000 store+instantiate: 17.08µs each
+pooling  20000 store+instantiate: 13.51µs each
+$ ./target/release/tenant-host bench 50000000   # run 2
+no interruption  best of 15: 86.99ms
+fuel             best of 15: 73.70ms
+epoch            best of 15: 77.80ms
+on-demand  20000 store+instantiate: 13.24µs each
+pooling  20000 store+instantiate: 14.50µs each
+$ ./target/release/tenant-host bench 50000000   # run 3
+no interruption  best of 15: 89.07ms
+fuel             best of 15: 74.07ms
+epoch            best of 15: 83.30ms
+on-demand  20000 store+instantiate: 13.24µs each
+pooling  20000 store+instantiate: 14.21µs each

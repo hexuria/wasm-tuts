@@ -1,0 +1,997 @@
+
+== lesson 01: core modules, wasm-bindgen and WASI ==
+    Finished `release` profile [optimized] target(s) in 0.10s
+    Finished `release` profile [optimized] target(s) in 0.01s
+add.wasm bytes=356
+add(2,3)=5
+add(2147483647,1)=-2147483648
+first64hex=00 61 73 6d 01 00 00 00 01 07 01 60 02 7f 7f 01 7f 03 02 01 00 04 05 01 70 01 01 01 05 03 01 00 10 06 09 01 7f 01 41 80 80 c0 00 0b 07 10 02 06 6d 65 6d 6f 72 79 02 00 03 61 64 64 00 00 0a 09
+memory.wasm bytes=23099
+alloc_ptr=1114120 count_vowels(WebAssembly)=3
+memory_bytes=1179648
+    Finished `release` profile [optimized] target(s) in 0.10s
+greet(Yuri)=Hello, Yuri!
+generated_bytes=25317
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+== lesson 02: bytes, validation, imports and memory ==
+hand_add_bytes=41
+hand_add(2,3)=5
+hand_add(2147483647,1)=-2147483648
+corrupt_magic=CompileError: WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 00 62 73 6d @+0
+square(9)=81 host_log=81
+missing_import=TypeError: WebAssembly.instantiate(): Import #0 "env": module is not an object or function
+memory_initial=Hello, wasm!
+after_poke=Jello, wasm!
+js_write_addr16=33 memory_bytes=65536
+
+== lesson 03: wasm-bindgen edge cases and components ==
+    Finished `release` profile [optimized] target(s) in 0.13s
+greet(Yuri)="Hello, Yuri!"
+half(-4)=2147483646
+half(4294967295)=2147483647
+parse_port("443")=443
+parse_port("65536") threw Error: port must be 0..=65535
+parse_port("x") threw Error: not a number: invalid digit found in string
+counter.bump()=1
+counter.count=1
+counter.finish()="clicks: 1"
+counter.bump() after finish threw Error: null pointer passed to rust
+get_item([1],2) first panic threw RuntimeError: unreachable
+half(8) after panic=4
+install_panic_hook() after panic threw RuntimeError: unreachable
+half(10) after hook attempt=5
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Finished `release` profile [optimized] target(s) in 0.03s
+
+== lesson 04: wac composition and wasmtime serve ==
+    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.03s
+    Finished `release` profile [optimized] target(s) in 0.04s
+
+== lesson 05: embedding Wasmtime, resources and dynamic calls ==
+    Finished `release` profile [optimized] target(s) in 0.24s
+    Finished `release` profile [optimized] target(s) in 0.05s
+    Finished `release` profile [optimized] target(s) in 1.06s
+compiled plugin.wasm in 121.277953ms
+instantiated in 3.221866ms
+handle("visit /")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] / has 1 visits
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/: 1")
+  host table: 0 live entries
+handle("visit /")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] / has 2 visits
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/: 2")
+  host table: 0 live entries
+handle("list stats")
+  [host] open("stats") -> table rep 0
+  [host] keys() on rep 0, owned: false
+  [host] drop bucket "stats" (table rep 0)
+  -> Ok("/")
+  host table: 0 live entries
+compiled plugin.wasm in 15.578119ms
+instantiated in 148.442µs
+handle("leak 3")
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [host] open("stats") -> table rep 1
+  [guest log Level::Debug] guest holds handle 2
+  [host] open("stats") -> table rep 2
+  [guest log Level::Debug] guest holds handle 3
+  -> Ok("leaked 3 handles")
+  host table: 3 live entries
+handle("list stats")
+  [host] open("stats") -> table rep 3
+  [host] keys() on rep 3, owned: false
+  [host] drop bucket "stats" (table rep 3)
+  -> Ok("")
+  host table: 3 live entries
+compiled plugin.wasm in 16.44917ms
+import demo:host/logging@0.1.0
+import demo:host/kv@0.1.0
+export demo:host/plugin@0.1.0
+  [host] open("stats") -> table rep 0
+  [guest log Level::Debug] guest holds handle 1
+  [guest log Level::Info] /x has 1 visits
+  [host] drop bucket "stats" (table rep 0)
+handle("visit /x") -> Result(Ok(Some(String("/x: 1"))))
+  [host] open("stats") -> table rep 0
+  [host] drop bucket "stats" (table rep 0)
+handle("big 70000") -> Result(Err(Some(String("Error::QuotaExceeded(1024)"))))
+compiled plugin-wasi.wasm in 38.217959ms
+instantiated in 481.961µs
+handle("hello cli")
+  -> Ok("said hello to ada")
+  host table: 1 live entries
+handle("list")
+  [host] open("stats") -> table rep 1
+  [host] keys() on rep 1, owned: false
+  [host] drop bucket "stats" (table rep 1)
+  -> Ok("")
+  host table: 1 live entries
+  live rep 0: dyn core::any::Any
+captured stdout: "1 env vars visible\nhello, ada, from cli\n"
+
+== lesson 06: multi-tenant hardening ==
+    Finished `release` profile [optimized] target(s) in 0.11s
+   Compiling tenant-host v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/02-multi-tenant-hardening/tenant-host)
+warning: unused `std::result::Result` that must be used
+   --> tenant-host/src/main.rs:303:21
+    |
+303 |                     r?;
+    |                     ^^
+    |
+    = note: this `Result` may be an `Err` variant, which should be handled
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+help: use `let _ = ...` to ignore the resulting value
+    |
+303 |                     let _ = r?;
+    |                     +++++++
+
+warning: `tenant-host` (bin "tenant-host") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 4m 38s
+instance 334 failed: maximum concurrent limit of 1000 for core instances reached
+333 instances live
+after dropping one store: instantiated
+"work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.91ms
+  [deadline] reached at 51ms, interrupting
+"spin" -> Trap::Interrupt (error while executing at wasm backtrace:
+    0:   0x45dc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: interrupt
+) after 48.73ms
+"work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 4.43µs
+  [limiter] memory 0 KiB -> 1088 KiB: allowed
+  [limiter] memory 1088 KiB -> 2112 KiB: allowed
+"alloc 1" -> Ok("allocated 1 MiB, linear memory is now 2 MiB") in 436.94µs
+  [limiter] memory 2112 KiB -> 3136 KiB: allowed
+"alloc 2" -> Ok("allocated 2 MiB, linear memory is now 3 MiB") in 520.54µs
+  [limiter] memory 3136 KiB -> 9280 KiB: refused
+  [limiter] memory 3136 KiB -> 11392 KiB: refused
+"alloc 8" -> Trap::UnreachableCodeReached (error while executing at wasm backtrace:
+    0:   0xd657 - tenant.wasm!abort
+    1:   0xa295 - tenant.wasm!std[3284c222fc8728bd]::sys::pal::wasi::abort_internal
+    2:   0xa28b - tenant.wasm!std[3284c222fc8728bd]::process::abort
+    3:   0xae8e - tenant.wasm!std[3284c222fc8728bd]::alloc::rust_oom::{closure#0}
+    4:   0xae7a - tenant.wasm!std[3284c222fc8728bd]::sys::backtrace::__rust_end_short_backtrace::<std[3284c222fc8728bd]::alloc::rust_oom::{closure#0}, !>
+    5:   0xb573 - tenant.wasm!std[3284c222fc8728bd]::alloc::rust_oom
+    6:   0x76ed - tenant.wasm!__rustc[6ef78fba13ac776c]::__rust_alloc_error_handler
+    7:   0x3b2a - tenant.wasm!alloc[20c66d48a906c4a6]::alloc::handle_alloc_error
+    8:   0x1c32 - tenant.wasm!alloc[20c66d48a906c4a6]::raw_vec::handle_error
+    9:   0x50fe - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: wasm `unreachable` instruction executed
+) after 480.21µs
+"alloc 1" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 2.90µs
+no interruption  best of 15: 73.44ms
+fuel             best of 15: 73.17ms
+epoch            best of 15: 74.06ms
+on-demand  20000 store+instantiate: 17.08µs each
+pooling  20000 store+instantiate: 13.51µs each
+  [guest log Level::Info] tenant a here
+[   0 ms] tenant a: "hello x" -> Ok("hello a") (88µs)
+[   0 ms] tenant a: "whoami" -> Ok("a") (3µs)
+  [guest log Level::Info] tenant b here
+[   0 ms] tenant b: "hello x" -> Ok("hello b") (77µs)
+[   0 ms] tenant b: "whoami" -> Ok("b") (2µs)
+[   2 ms] tenant a: "ls /data" -> Ok("secret.txt") (1ms)
+[   2 ms] tenant b: "read /data/secret.txt" -> Ok("b's secret") (1ms)
+[   2 ms] tenant b: "read /data/note.txt" -> Err("read /data/note.txt: No such file or directory (os error 44)") (84µs)
+[   2 ms] tenant a: "read /data/secret.txt" -> Ok("a's secret") (273µs)
+[   2 ms] tenant a: "read /data/../b/secret.txt" -> Err("read /data/../b/secret.txt: Operation not permitted (os error 63)") (68µs)
+[   2 ms] tenant a: "ls /" -> Err("ls /: No such file or directory (os error 44)") (4µs)
+[   2 ms] tenant a: "write /data/note.txt hi from a" -> Ok("wrote 9 bytes to /data/note.txt") (201µs)
+[  42 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (40ms)
+[  86 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (44ms)
+[ 126 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (40ms)
+[ 165 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (39ms)
+[ 204 ms] tenant a: "spin" -> Trap::Interrupt (error while executing at wasm backtrace:
+    0:   0x45dc - tenant.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: interrupt
+) (202ms)
+[ 204 ms] tenant a: "whoami" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) (7µs)
+
+== lesson 07: cold start, Wizer and allocator strategies ==
+   Compiling serde_core v1.0.230
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling zmij v1.0.23
+   Compiling semver v1.0.28
+   Compiling anyhow v1.0.105
+   Compiling bitflags v2.13.2
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling leb128fmt v0.1.0
+   Compiling id-arena v2.3.0
+   Compiling log v0.4.35
+   Compiling prettyplease v0.3.0
+   Compiling wit-bindgen-rust v0.64.1
+   Compiling heck v0.5.0
+   Compiling wit-bindgen v0.64.1
+   Compiling indexmap v2.15.0
+   Compiling wasmparser v0.264.0
+   Compiling macro-string v0.3.0
+   Compiling serde_derive v1.0.230
+   Compiling wasm-encoder v0.264.0
+   Compiling wit-parser v0.264.0
+   Compiling wasm-metadata v0.264.0
+   Compiling wit-component v0.264.0
+   Compiling wit-bindgen-core v0.64.1
+   Compiling wit-bindgen-rust-macro v0.64.1
+   Compiling warm v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/03-cold-start-and-scale/warm)
+    Finished `release` profile [optimized] target(s) in 14.99s
+   Compiling syn v3.0.10
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.191
+   Compiling libm v0.2.16
+   Compiling serde v1.0.230
+   Compiling hashbrown v0.17.2
+   Compiling foldhash v0.2.0
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling anyhow v1.0.105
+   Compiling jobserver v0.1.35
+   Compiling cfg-if v1.0.5
+   Compiling wasmtime-internal-core v51.0.1
+   Compiling cc v1.14.0
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.15.0
+   Compiling target-lexicon v0.13.6
+   Compiling bitflags v2.13.2
+   Compiling memchr v2.8.4
+   Compiling synstructure v0.14.0
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v2.0.21
+   Compiling version_check v0.9.5
+   Compiling log v0.4.35
+   Compiling generic-array v0.14.7
+   Compiling thiserror v2.0.21
+   Compiling cranelift-srcgen v0.138.1
+   Compiling cranelift-assembler-x64-meta v0.138.1
+   Compiling zerofrom-derive v0.1.8
+   Compiling typenum v1.20.1
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling cranelift-bitset v0.138.1
+   Compiling pulley-macros v51.0.1
+   Compiling semver v1.0.28
+   Compiling fnv v1.0.7
+   Compiling hashbrown v0.16.1
+   Compiling smallvec v1.16.6
+   Compiling allocator-api2 v0.2.22
+   Compiling leb128fmt v0.1.0
+   Compiling stable_deref_trait v1.2.1
+   Compiling wasmparser v0.263.0
+   Compiling bumpalo v3.20.4
+   Compiling cranelift-entity v0.138.1
+   Compiling gimli v0.33.0
+   Compiling yoke v0.8.4
+   Compiling cobs v0.3.0
+   Compiling wasmtime-internal-versioned-export-macros v51.0.1
+   Compiling cranelift-isle v0.138.1
+   Compiling crc32fast v1.5.6
+   Compiling postcard v1.2.0
+   Compiling cranelift-bforest v0.138.1
+   Compiling pulley-interpreter v51.0.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling zerovec-derive v0.11.7
+   Compiling cranelift-codegen-shared v0.138.1
+   Compiling cranelift-codegen-meta v0.138.1
+   Compiling zerovec v0.11.9
+   Compiling digest v0.10.7
+   Compiling cranelift-assembler-x64 v0.138.1
+   Compiling displaydoc v0.2.7
+   Compiling cpp_demangle v0.5.1
+   Compiling cpufeatures v0.2.17
+   Compiling rustc-hash v2.1.4
+   Compiling pkg-config v0.3.34
+   Compiling rustix v1.1.6
+   Compiling sha2 v0.10.9
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling cranelift-codegen v0.138.1
+   Compiling object v0.40.0
+   Compiling wasm-encoder v0.263.0
+   Compiling linux-raw-sys v0.12.1
+   Compiling arbitrary v1.5.0
+   Compiling termcolor v1.4.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling wasmprinter v0.263.0
+   Compiling cranelift-control v0.138.1
+   Compiling regalloc2 v0.15.4
+   Compiling rustc-demangle v0.1.28
+   Compiling wasmtime-internal-component-util v51.0.1
+   Compiling rustversion v1.0.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling wasmtime-environ v51.0.1
+   Compiling tinystr v0.8.5
+   Compiling zmij v1.0.23
+   Compiling crossbeam-deque v0.8.8
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling zstd-safe v8.4.0
+   Compiling pin-project-lite v0.2.19
+   Compiling wit-parser v0.263.0
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling wasm-metadata v0.263.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling wasm-encoder v0.264.0
+   Compiling serde_json v1.0.157
+   Compiling ittapi-sys v0.4.0
+   Compiling syn v2.0.119
+   Compiling unicode-width v0.2.3
+   Compiling futures-core v0.3.34
+   Compiling futures-sink v0.3.34
+   Compiling wasmtime-internal-unwinder v51.0.1
+   Compiling itoa v1.0.19
+   Compiling icu_properties_data v2.4.0
+   Compiling option-ext v0.2.0
+   Compiling either v1.19.0
+   Compiling winnow v1.0.5
+   Compiling icu_normalizer_data v2.4.0
+   Compiling rayon-core v1.13.0
+   Compiling thiserror v1.0.69
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling dirs-sys v0.5.0
+   Compiling futures-channel v0.3.34
+   Compiling wast v264.0.0
+   Compiling thiserror-impl v1.0.69
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling wit-component v0.263.0
+   Compiling encoding_rs v0.8.44
+   Compiling wasmtime-internal-fiber v51.0.1
+   Compiling wasmtime-internal-jit-debug v51.0.1
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling leb128 v0.2.7
+   Compiling wasmtime-internal-cranelift v51.0.1
+   Compiling uuid v1.29.3
+   Compiling futures-task v0.3.34
+   Compiling futures-io v0.3.34
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling wasmtime-internal-cache v51.0.1
+   Compiling slab v0.4.12
+   Compiling fixedbitset v0.4.2
+   Compiling petgraph v0.6.5
+   Compiling wat v1.264.0
+   Compiling futures-util v0.3.34
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling wasmtime-internal-wit-bindgen v51.0.1
+   Compiling debugid v0.8.0
+   Compiling wast v35.0.2
+   Compiling directories v6.0.0
+   Compiling zstd v0.14.5
+   Compiling itertools v0.14.0
+   Compiling wasmtime v51.0.1
+   Compiling simdutf8 v0.1.5
+   Compiling cpufeatures v0.3.2
+   Compiling scopeguard v1.2.0
+   Compiling id-arena v2.3.0
+   Compiling core_detect v1.0.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling bytes v1.12.2
+   Compiling once_cell v1.21.4
+   Compiling unicode-ident v1.0.27
+   Compiling base64 v0.22.1
+   Compiling wasmtime-internal-component-macro v51.0.1
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling rayon v1.12.0
+   Compiling witx v0.9.1
+   Compiling ittapi v0.4.0
+   Compiling fxprof-processed-profile v0.8.1
+   Compiling futures v0.3.34
+   Compiling wasm-compose v0.263.0
+   Compiling memfd v0.6.6
+   Compiling addr2line v0.26.1
+   Compiling wasmtime-internal-jit-icache-coherence v51.0.1
+   Compiling async-trait v0.1.92
+   Compiling tracing-attributes v0.1.32
+   Compiling getrandom v0.4.4
+   Compiling rand_core v0.10.1
+   Compiling wiggle-macro v51.0.1
+   Compiling tracing-core v0.1.37
+   Compiling wiggle-generate v51.0.1
+   Compiling tracing v0.1.44
+   Compiling idna_adapter v1.2.2
+   Compiling percent-encoding v2.3.2
+   Compiling chacha20 v0.10.2
+   Compiling form_urlencoded v1.2.3
+   Compiling idna v1.1.0
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling url v2.5.9
+   Compiling tokio v1.54.2
+   Compiling rand v0.10.5
+   Compiling rustix-linux-procfs v0.1.1
+   Compiling cranelift-frontend v0.138.1
+   Compiling cranelift-native v0.138.1
+   Compiling wiggle v51.0.1
+   Compiling wasmtime-wasi-io v51.0.1
+   Compiling wasmtime-wasi v51.0.1
+   Compiling cold-host v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/03-cold-start-and-scale/cold-host)
+    Finished `release` profile [optimized] target(s) in 6m 51s
+Engine::default()                              0.145 ms
+Component::new (62 KiB of wasm)               25.689 ms
+engine.precompile_component (-> 173 KiB)      24.927 ms
+Component::deserialize_file (mmap .cwasm)      0.242 ms
+Linker::new + add WASI                         0.127 ms
+Store::new + Service::instantiate              0.202 ms
+linker.instantiate_pre (once)                  0.014 ms
+Store::new + ServicePre::instantiate           0.027 ms
+first request                                126.202 ms
+  -> 33554393 prime: true (sieve was built just now)
+second request, same instance                  0.012 ms
+  -> 1000003 prime: true (sieve was ready)
+component         allocator             instantiate instantiate + request
+warm.wasm         on-demand                 15.0 µs        118.133 ms
+warm.wasm         on-demand-no-cow          27.1 µs        120.380 ms
+warm.wasm         pooling                   12.3 µs        118.695 ms
+warm-wizer.wasm   on-demand                 14.8 µs          0.036 ms
+warm-wizer.wasm   on-demand-no-cow        1579.8 µs          1.692 ms
+warm-wizer.wasm   pooling                   14.2 µs          0.032 ms
+fresh  1 threads x 100 on warm-wizer.wasm (pooling):    16713 req/s   p50     35.5 µs   p99   1923.1 µs   max   1923.1 µs
+       last thread's final "count": this instance has served 1 requests (sieve was ready)
+
+== lesson 08: async components and WASI 0.3 ==
+   Compiling serde_core v1.0.230
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling semver v1.0.28
+   Compiling anyhow v1.0.105
+   Compiling bitflags v2.13.2
+   Compiling syn v3.0.10
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling leb128fmt v0.1.0
+   Compiling log v0.4.35
+   Compiling id-arena v2.3.0
+   Compiling prettyplease v0.3.0
+   Compiling futures-core v0.3.34
+   Compiling futures-sink v0.3.34
+   Compiling wit-bindgen-rust v0.64.1
+   Compiling heck v0.5.0
+   Compiling indexmap v2.15.0
+   Compiling futures-task v0.3.34
+   Compiling slab v0.4.12
+   Compiling wasmparser v0.264.0
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-util v0.3.34
+   Compiling macro-string v0.3.0
+   Compiling futures-channel v0.3.34
+   Compiling wit-bindgen v0.64.1
+   Compiling serde_derive v1.0.230
+   Compiling futures-io v0.3.34
+   Compiling futures v0.3.34
+   Compiling wasm-encoder v0.264.0
+   Compiling wit-parser v0.264.0
+   Compiling wasm-metadata v0.264.0
+   Compiling wit-component v0.264.0
+   Compiling wit-bindgen-core v0.64.1
+   Compiling wit-bindgen-rust-macro v0.64.1
+   Compiling flow v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/04-async-components-wasi-0-3/flow)
+    Finished `release` profile [optimized] target(s) in 14.73s
+ Downloading crates ...
+  Downloaded futures-macro v0.3.34
+  Downloaded futures-executor v0.3.34
+  Downloaded tokio-macros v2.7.2
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling libm v0.2.16
+   Compiling serde v1.0.230
+   Compiling hashbrown v0.17.2
+   Compiling foldhash v0.2.0
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling anyhow v1.0.105
+   Compiling jobserver v0.1.35
+   Compiling cc v1.14.0
+   Compiling wasmtime-internal-core v51.0.1
+   Compiling cfg-if v1.0.5
+   Compiling memchr v2.8.4
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.15.0
+   Compiling target-lexicon v0.13.6
+   Compiling bitflags v2.13.2
+   Compiling synstructure v0.14.0
+   Compiling version_check v0.9.5
+   Compiling log v0.4.35
+   Compiling generic-array v0.14.7
+   Compiling thiserror v2.0.21
+   Compiling cranelift-srcgen v0.138.1
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v2.0.21
+   Compiling cranelift-assembler-x64-meta v0.138.1
+   Compiling zerofrom-derive v0.1.8
+   Compiling typenum v1.20.1
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling pulley-macros v51.0.1
+   Compiling semver v1.0.28
+   Compiling leb128fmt v0.1.0
+   Compiling fnv v1.0.7
+   Compiling allocator-api2 v0.2.22
+   Compiling stable_deref_trait v1.2.1
+   Compiling cranelift-bitset v0.138.1
+   Compiling hashbrown v0.16.1
+   Compiling wasmparser v0.263.0
+   Compiling bumpalo v3.20.4
+   Compiling smallvec v1.16.6
+   Compiling gimli v0.33.0
+   Compiling cranelift-entity v0.138.1
+   Compiling yoke v0.8.4
+   Compiling cobs v0.3.0
+   Compiling wasmtime-internal-versioned-export-macros v51.0.1
+   Compiling crc32fast v1.5.6
+   Compiling cranelift-isle v0.138.1
+   Compiling postcard v1.2.0
+   Compiling cranelift-bforest v0.138.1
+   Compiling pulley-interpreter v51.0.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling zerovec-derive v0.11.7
+   Compiling cranelift-codegen-shared v0.138.1
+   Compiling cranelift-codegen-meta v0.138.1
+   Compiling zerovec v0.11.9
+   Compiling digest v0.10.7
+   Compiling cranelift-assembler-x64 v0.138.1
+   Compiling displaydoc v0.2.7
+   Compiling cpp_demangle v0.5.1
+   Compiling pkg-config v0.3.34
+   Compiling cpufeatures v0.2.17
+   Compiling rustix v1.1.6
+   Compiling rustc-hash v2.1.4
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling sha2 v0.10.9
+   Compiling wasm-encoder v0.263.0
+   Compiling object v0.40.0
+   Compiling cranelift-codegen v0.138.1
+   Compiling arbitrary v1.5.0
+   Compiling linux-raw-sys v0.12.1
+   Compiling termcolor v1.4.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling wasmprinter v0.263.0
+   Compiling cranelift-control v0.138.1
+   Compiling regalloc2 v0.15.4
+   Compiling rustversion v1.0.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling rustc-demangle v0.1.28
+   Compiling pin-project-lite v0.2.19
+   Compiling wasmtime-internal-component-util v51.0.1
+   Compiling wasmtime-environ v51.0.1
+   Compiling tinystr v0.8.5
+   Compiling zmij v1.0.23
+   Compiling futures-sink v0.3.34
+   Compiling writeable v0.6.4
+   Compiling zstd-safe v8.4.0
+   Compiling litemap v0.8.3
+   Compiling utf_types v1.0.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling futures-core v0.3.34
+   Compiling futures-channel v0.3.34
+   Compiling wit-parser v0.263.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling wasm-metadata v0.263.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling serde_json v1.0.157
+   Compiling wasm-encoder v0.264.0
+   Compiling futures-macro v0.3.34
+   Compiling ittapi-sys v0.4.0
+   Compiling syn v2.0.119
+   Compiling icu_properties_data v2.4.0
+   Compiling rayon-core v1.13.0
+   Compiling unicode-width v0.2.3
+   Compiling thiserror v1.0.69
+   Compiling futures-io v0.3.34
+   Compiling option-ext v0.2.0
+   Compiling either v1.19.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling slab v0.4.12
+   Compiling winnow v1.0.5
+   Compiling itoa v1.0.19
+   Compiling futures-task v0.3.34
+   Compiling wasmtime-internal-unwinder v51.0.1
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling futures-util v0.3.34
+   Compiling dirs-sys v0.5.0
+   Compiling wast v264.0.0
+   Compiling thiserror-impl v1.0.69
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling encoding_rs v0.8.44
+   Compiling wit-component v0.263.0
+   Compiling wasmtime-internal-fiber v51.0.1
+   Compiling wasmtime-internal-jit-debug v51.0.1
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling wasmtime-internal-cranelift v51.0.1
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling leb128 v0.2.7
+   Compiling uuid v1.29.3
+   Compiling fixedbitset v0.4.2
+   Compiling wasmtime-internal-cache v51.0.1
+   Compiling wasmtime-internal-wit-bindgen v51.0.1
+   Compiling wat v1.264.0
+   Compiling petgraph v0.6.5
+   Compiling debugid v0.8.0
+   Compiling wast v35.0.2
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling futures-executor v0.3.34
+   Compiling zstd v0.14.5
+   Compiling directories v6.0.0
+   Compiling itertools v0.14.0
+   Compiling wasmtime v51.0.1
+   Compiling base64 v0.22.1
+   Compiling id-arena v2.3.0
+   Compiling unicode-ident v1.0.27
+   Compiling multiversion_no_op v1.0.0
+   Compiling once_cell v1.21.4
+   Compiling cpufeatures v0.3.2
+   Compiling scopeguard v1.2.0
+   Compiling bytes v1.12.2
+   Compiling core_detect v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling wasmtime-internal-component-macro v51.0.1
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling witx v0.9.1
+   Compiling futures v0.3.34
+   Compiling ittapi v0.4.0
+   Compiling rayon v1.12.0
+   Compiling wasm-compose v0.263.0
+   Compiling fxprof-processed-profile v0.8.1
+   Compiling memfd v0.6.6
+   Compiling addr2line v0.26.1
+   Compiling wasmtime-internal-jit-icache-coherence v51.0.1
+   Compiling tracing-attributes v0.1.32
+   Compiling async-trait v0.1.92
+   Compiling wiggle-macro v51.0.1
+   Compiling getrandom v0.4.4
+   Compiling rand_core v0.10.1
+   Compiling tracing-core v0.1.37
+   Compiling wiggle-generate v51.0.1
+   Compiling idna_adapter v1.2.2
+   Compiling percent-encoding v2.3.2
+   Compiling tracing v0.1.44
+   Compiling form_urlencoded v1.2.3
+   Compiling chacha20 v0.10.2
+   Compiling idna v1.1.0
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling tokio-macros v2.7.2
+   Compiling rand v0.10.5
+   Compiling url v2.5.9
+   Compiling tokio v1.54.2
+   Compiling rustix-linux-procfs v0.1.1
+   Compiling cranelift-native v0.138.1
+   Compiling cranelift-frontend v0.138.1
+   Compiling wiggle v51.0.1
+   Compiling wasmtime-wasi-io v51.0.1
+   Compiling wasmtime-wasi v51.0.1
+   Compiling flow-host v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/04-async-components-wasi-0-3/flow-host)
+    Finished `release` profile [optimized] target(s) in 6m 18s
+  300 ms  a: started at 0 ms, done at 300 ms
+  301 ms  b: started at 0 ms, done at 300 ms
+  301 ms  c: started at 0 ms, done at 300 ms
+  900 ms  a: started at 0 ms, done at 300 ms
+  901 ms  b: started at 300 ms, done at 600 ms
+  901 ms  c: started at 600 ms, done at 900 ms
+    0 ms  ticks() returned a stream
+  202 ms  item 1
+  403 ms  item 2
+  604 ms  item 3
+  805 ms  item 4
+ 1006 ms  item 5
+ 1006 ms  stream ended
+1000 calls of a 200 ms wait on one instance: 206 ms
+last: #999: started at 2 ms, done at 206 ms
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling futures-macro v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling futures-channel v0.3.34
+   Compiling slab v0.4.12
+   Compiling memchr v2.8.4
+   Compiling futures-io v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling wit-bindgen v0.64.1
+   Compiling p3hello v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/04-async-components-wasi-0-3/p3hello)
+    Finished `release` profile [optimized] target(s) in 4.34s
+ 110 ms  the 100 ms wait finished
+ 206 ms  the 200 ms wait finished
+ 307 ms  the 300 ms wait finished
+ 307 ms  all three done
+
+== lesson 09: WIT versioning and resources ==
+   Compiling serde_core v1.0.230
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling anyhow v1.0.105
+   Compiling semver v1.0.28
+   Compiling bitflags v2.13.2
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling log v0.4.35
+   Compiling id-arena v2.3.0
+   Compiling prettyplease v0.3.0
+   Compiling leb128fmt v0.1.0
+   Compiling heck v0.5.0
+   Compiling wit-bindgen-rust v0.64.1
+   Compiling wit-bindgen v0.64.1
+   Compiling indexmap v2.15.0
+   Compiling wasmparser v0.264.0
+   Compiling macro-string v0.3.0
+   Compiling serde_derive v1.0.230
+   Compiling wasm-encoder v0.264.0
+   Compiling wit-parser v0.264.0
+   Compiling wasm-metadata v0.264.0
+   Compiling wit-bindgen-core v0.64.1
+   Compiling wit-component v0.264.0
+   Compiling wit-bindgen-rust-macro v0.64.1
+   Compiling kv_guest_0_2_0 v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/guest/guest-0.2.0)
+    Finished `release` profile [optimized] target(s) in 13.82s
+   Compiling kv_guest_1_0_0 v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/guest/guest-1.0.0)
+    Finished `release` profile [optimized] target(s) in 0.24s
+   Compiling kv_guest_1_1_0 v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/guest/guest-1.1.0)
+    Finished `release` profile [optimized] target(s) in 0.23s
+   Compiling syn v3.0.10
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.230
+   Compiling libm v0.2.16
+   Compiling serde v1.0.230
+   Compiling hashbrown v0.17.2
+   Compiling foldhash v0.2.0
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling anyhow v1.0.105
+   Compiling jobserver v0.1.35
+   Compiling cc v1.14.0
+   Compiling wasmtime-internal-core v51.0.1
+   Compiling cfg-if v1.0.5
+   Compiling equivalent v1.0.3
+   Compiling indexmap v2.15.0
+   Compiling target-lexicon v0.13.6
+   Compiling memchr v2.8.4
+   Compiling bitflags v2.13.2
+   Compiling synstructure v0.14.0
+   Compiling log v0.4.35
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v2.0.21
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling thiserror v2.0.21
+   Compiling cranelift-srcgen v0.138.1
+   Compiling cranelift-assembler-x64-meta v0.138.1
+   Compiling zerofrom-derive v0.1.8
+   Compiling typenum v1.20.1
+   Compiling zerofrom v0.1.8
+   Compiling cranelift-bitset v0.138.1
+   Compiling yoke-derive v0.8.4
+   Compiling pulley-macros v51.0.1
+   Compiling semver v1.0.28
+   Compiling smallvec v1.16.6
+   Compiling fnv v1.0.7
+   Compiling hashbrown v0.16.1
+   Compiling leb128fmt v0.1.0
+   Compiling stable_deref_trait v1.2.1
+   Compiling allocator-api2 v0.2.22
+   Compiling wasmparser v0.263.0
+   Compiling gimli v0.33.0
+   Compiling cranelift-entity v0.138.1
+   Compiling bumpalo v3.20.4
+   Compiling yoke v0.8.4
+   Compiling cobs v0.3.0
+   Compiling wasmtime-internal-versioned-export-macros v51.0.1
+   Compiling crc32fast v1.5.6
+   Compiling cranelift-isle v0.138.1
+   Compiling postcard v1.2.0
+   Compiling cranelift-bforest v0.138.1
+   Compiling pulley-interpreter v51.0.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling zerovec-derive v0.11.7
+   Compiling cranelift-codegen-shared v0.138.1
+   Compiling cranelift-codegen-meta v0.138.1
+   Compiling zerovec v0.11.9
+   Compiling digest v0.10.7
+   Compiling cranelift-assembler-x64 v0.138.1
+   Compiling displaydoc v0.2.7
+   Compiling cpp_demangle v0.5.1
+   Compiling pkg-config v0.3.34
+   Compiling rustix v1.1.6
+   Compiling rustc-hash v2.1.4
+   Compiling cpufeatures v0.2.17
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling sha2 v0.10.9
+   Compiling wasm-encoder v0.263.0
+   Compiling cranelift-codegen v0.138.1
+   Compiling object v0.40.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling linux-raw-sys v0.12.1
+   Compiling termcolor v1.4.1
+   Compiling arbitrary v1.5.0
+   Compiling cranelift-control v0.138.1
+   Compiling wasmprinter v0.263.0
+   Compiling regalloc2 v0.15.4
+   Compiling rustc-demangle v0.1.28
+   Compiling crossbeam-epoch v0.9.21
+   Compiling rustversion v1.0.23
+   Compiling wasmtime-internal-component-util v51.0.1
+   Compiling wasmtime-environ v51.0.1
+   Compiling tinystr v0.8.5
+   Compiling zmij v1.0.23
+   Compiling zstd-safe v8.4.0
+   Compiling litemap v0.8.3
+   Compiling utf_types v1.0.0
+   Compiling pin-project-lite v0.2.19
+   Compiling crossbeam-deque v0.8.8
+   Compiling writeable v0.6.4
+   Compiling icu_locale_core v2.4.0
+   Compiling wit-parser v0.263.0
+   Compiling utf8_iter v1.1.0
+   Compiling wasm-metadata v0.263.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling wasm-encoder v0.264.0
+   Compiling serde_json v1.0.157
+   Compiling ittapi-sys v0.4.0
+   Compiling syn v2.0.119
+   Compiling icu_properties_data v2.4.0
+   Compiling itoa v1.0.19
+   Compiling icu_normalizer_data v2.4.0
+   Compiling winnow v1.0.5
+   Compiling wasmtime-internal-unwinder v51.0.1
+   Compiling option-ext v0.2.0
+   Compiling unicode-width v0.2.3
+   Compiling futures-core v0.3.34
+   Compiling thiserror v1.0.69
+   Compiling rayon-core v1.13.0
+   Compiling futures-sink v0.3.34
+   Compiling either v1.19.0
+   Compiling futures-channel v0.3.34
+   Compiling wast v264.0.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling dirs-sys v0.5.0
+   Compiling thiserror-impl v1.0.69
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling wit-component v0.263.0
+   Compiling encoding_rs v0.8.44
+   Compiling wasmtime-internal-jit-debug v51.0.1
+   Compiling wasmtime-internal-fiber v51.0.1
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling uuid v1.29.3
+   Compiling futures-io v0.3.34
+   Compiling fixedbitset v0.4.2
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling wasmtime-internal-cache v51.0.1
+   Compiling slab v0.4.12
+   Compiling wasmtime-internal-cranelift v51.0.1
+   Compiling futures-task v0.3.34
+   Compiling leb128 v0.2.7
+   Compiling wast v35.0.2
+   Compiling futures-util v0.3.34
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling petgraph v0.6.5
+   Compiling debugid v0.8.0
+   Compiling wasmtime-internal-wit-bindgen v51.0.1
+   Compiling zstd v0.14.5
+   Compiling wat v1.264.0
+   Compiling directories v6.0.0
+   Compiling itertools v0.14.0
+   Compiling wasmtime v51.0.1
+   Compiling bytes v1.12.2
+   Compiling id-arena v2.3.0
+   Compiling base64 v0.22.1
+   Compiling unicode-ident v1.0.27
+   Compiling once_cell v1.21.4
+   Compiling simdutf8 v0.1.5
+   Compiling scopeguard v1.2.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling cpufeatures v0.3.2
+   Compiling core_detect v1.0.0
+   Compiling wasmtime-internal-component-macro v51.0.1
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling wasm-compose v0.263.0
+   Compiling witx v0.9.1
+   Compiling cranelift-native v0.138.1
+   Compiling cranelift-frontend v0.138.1
+   Compiling ittapi v0.4.0
+   Compiling rayon v1.12.0
+   Compiling fxprof-processed-profile v0.8.1
+   Compiling futures v0.3.34
+   Compiling memfd v0.6.6
+   Compiling addr2line v0.26.1
+   Compiling wasmtime-internal-jit-icache-coherence v51.0.1
+   Compiling async-trait v0.1.92
+   Compiling tracing-attributes v0.1.32
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.4
+   Compiling tracing-core v0.1.37
+   Compiling wiggle-macro v51.0.1
+   Compiling tracing v0.1.44
+   Compiling wiggle-generate v51.0.1
+   Compiling idna_adapter v1.2.2
+   Compiling percent-encoding v2.3.2
+   Compiling form_urlencoded v1.2.3
+   Compiling chacha20 v0.10.2
+   Compiling idna v1.1.0
+   Compiling socket2 v0.6.7
+   Compiling mio v1.2.6
+   Compiling tokio v1.54.2
+   Compiling wiggle v51.0.1
+   Compiling wasmtime-wasi-io v51.0.1
+   Compiling rand v0.10.5
+   Compiling url v2.5.9
+   Compiling rustix-linux-procfs v0.1.1
+   Compiling wasmtime-wasi v51.0.1
+   Compiling kv-host v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/kv-host)
+    Finished `release` profile [optimized] target(s) in 4m 00s
+guest built against acme:kv@1.0.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+   Compiling resource-guest v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/res-guest)
+    Finished `release` profile [optimized] target(s) in 0.47s
+   Compiling res-host v0.1.0 (/home/user/wasm-tuts/course/02-wasmtime-deep-dives/05-wit-api-design/res-host)
+    Finished `release` profile [optimized] target(s) in 17.48s
+host:  bucket constructor -> rep 0
+host:  bucket constructor -> rep 1
+guest: made a and b, live buckets = 2
+host:  copy-into got src as borrow (rep 0), dst as borrow (rep 1)
+guest: after copy-into, b.len() = 2, live = 2
+host:  archive got b as own (rep 1)
+guest: archived 2 entries, live = 1
+host:  drop called for bucket "a"
+guest: dropped a, live = 0
+host:  after run: archived = [("b", 2)]
+
+== all example smoke validations passed ==
+
+real	23m36.385s
+user	40m55.347s
+sys	1m51.161s

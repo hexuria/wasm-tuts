@@ -1,0 +1,30 @@
+node v26.15.0: WebAssembly.Suspending is function, WebAssembly.promising is function
+  a: started at 22 ms, done at 329 ms
+  b: started at 56 ms, done at 363 ms
+  c: started at 27 ms, done at 331 ms
+async slow-echo x3: 345 ms
+  a: started at 364 ms, done at 665 ms
+  b: started at 666 ms, done at 966 ms
+  c: started at 967 ms, done at 1267 ms
+sync slow-echo-sync x3: 904 ms
+jco async output ran on JSPI: async calls overlapped, sync calls did not
+node v26.15.0: WebAssembly.Suspending is function, WebAssembly.promising is function
+  a: started at 17 ms, done at 329 ms
+  b: started at 43 ms, done at 352 ms
+  c: started at 48 ms, done at 353 ms
+async slow-echo x3: 338 ms
+  a: started at 354 ms, done at 655 ms
+  b: started at 656 ms, done at 956 ms
+  c: started at 957 ms, done at 1257 ms
+sync slow-echo-sync x3: 904 ms
+jco async output ran on JSPI: async calls overlapped, sync calls did not
+node v26.15.0: WebAssembly.Suspending is function, WebAssembly.promising is function
+  a: started at 13 ms, done at 321 ms
+  b: started at 37 ms, done at 343 ms
+  c: started at 16 ms, done at 323 ms
+async slow-echo x3: 332 ms
+  a: started at 344 ms, done at 645 ms
+  b: started at 646 ms, done at 946 ms
+  c: started at 946 ms, done at 1247 ms
+sync slow-echo-sync x3: 904 ms
+jco async output ran on JSPI: async calls overlapped, sync calls did not
