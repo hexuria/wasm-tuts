@@ -409,14 +409,14 @@ A call into a component can end three ways, and the host should treat them very 
 
 ```text
 $ host plugin.wasm "nul" "visit /docs"
-compiled plugin.wasm in 21.888165ms
-instantiated in 138.748µs
+compiled plugin.wasm in 26.810991ms
+instantiated in 169.486µs
 handle("nul")
   [guest log Level::Warn] about to send a NUL byte
   [host] open("stats") -> table rep 0
   -> trap: error while executing at wasm backtrace:
-    0:   0xde2e - wit-component:shim!indirect-demo:host/kv@0.1.0-[method]bucket.set
-    1:    0xf22 - guest.wasm!demo:host/plugin@0.1.0#handle
+    0:   0xb2cd - wit-component:shim!indirect-demo:host/kv@0.1.0-[method]bucket.set
+    1:    0xfc1 - plugin.wasm!demo:host/plugin@0.1.0#handle
 
 Caused by:
     bucket key contains a NUL byte
@@ -433,19 +433,19 @@ A guest panic looks the same from outside. On `wasm32-unknown-unknown`, Rust's p
 
 ```text
 $ host plugin.wasm "panic now"
-compiled plugin.wasm in 20.395701ms
-instantiated in 88.469µs
+compiled plugin.wasm in 20.022164ms
+instantiated in 148.494µs
 handle("panic now")
   -> trap: error while executing at wasm backtrace:
-    0:   0x3bc5 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_abort
-    1:   0x2077 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_start_panic
-    2:   0x2630 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_panic
-    3:   0x25ff - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_with_hook
-    4:   0x23f3 - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}
-    5:   0x235b - guest.wasm!std[5ccbcb928378ab90]::sys::backtrace::__rust_end_short_backtrace::<std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}, !>
-    6:   0x4752 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_begin_unwind
-    7:   0x62d7 - guest.wasm!core[7d5f0a2ba6a62c33]::panicking::panic_fmt
-    8:   0x197d - guest.wasm!demo:host/plugin@0.1.0#handle
+    0:   0x3965 - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_abort
+    1:   0x1fbc - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_start_panic
+    2:   0x23d0 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_panic
+    3:   0x23b4 - plugin.wasm!std[9b61791517946214]::panicking::panic_with_hook
+    4:   0x2176 - plugin.wasm!std[9b61791517946214]::panicking::panic_handler::{closure#0}
+    5:   0x2110 - plugin.wasm!std[9b61791517946214]::sys::backtrace::__rust_end_short_backtrace::<std[9b61791517946214]::panicking::panic_handler::{closure#0}, !>
+    6:   0x44f2 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_begin_unwind
+    7:   0x515f - plugin.wasm!core[9b3796e30d99ddb7]::panicking::panic_fmt
+    8:   0x1619 - plugin.wasm!demo:host/plugin@0.1.0#handle
 
 Caused by:
     wasm trap: wasm `unreachable` instruction executed
@@ -465,20 +465,27 @@ The `hello` event reads an environment variable and prints. Built for `wasm32-un
 
 ```text
 $ host plugin.wasm "hello cli"
+compiled plugin.wasm in 23.989943ms
+instantiated in 156.96µs
+handle("hello cli")
   -> trap: error while executing at wasm backtrace:
-    0:   0x3bc5 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_abort
-    1:   0x2077 - guest.wasm!__rustc[6c289b9f9c454d21]::__rust_start_panic
-    2:   0x2630 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_panic
-    3:   0x25ff - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_with_hook
-    4:   0x23c1 - guest.wasm!std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}
-    5:   0x235b - guest.wasm!std[5ccbcb928378ab90]::sys::backtrace::__rust_end_short_backtrace::<std[5ccbcb928378ab90]::panicking::panic_handler::{closure#0}, !>
-    6:   0x4752 - guest.wasm!__rustc[6c289b9f9c454d21]::rust_begin_unwind
-    7:   0x62d7 - guest.wasm!core[7d5f0a2ba6a62c33]::panicking::panic_fmt
-    8:   0x4a2b - guest.wasm!std[5ccbcb928378ab90]::sys::env::unsupported::env
-    9:   0x49b1 - guest.wasm!std[5ccbcb928378ab90]::env::vars_os
-   10:   0x4a13 - guest.wasm!std[5ccbcb928378ab90]::env::vars
-   11:   0x194d - guest.wasm!demo:host/plugin@0.1.0#handle
-   …
+    0:   0x3965 - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_abort
+    1:   0x1fbc - plugin.wasm!__rustc[6ef78fba13ac776c]::__rust_start_panic
+    2:   0x23d0 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_panic
+    3:   0x23b4 - plugin.wasm!std[9b61791517946214]::panicking::panic_with_hook
+    4:   0x2176 - plugin.wasm!std[9b61791517946214]::panicking::panic_handler::{closure#0}
+    5:   0x2110 - plugin.wasm!std[9b61791517946214]::sys::backtrace::__rust_end_short_backtrace::<std[9b61791517946214]::panicking::panic_handler::{closure#0}, !>
+    6:   0x44f2 - plugin.wasm!__rustc[6ef78fba13ac776c]::rust_begin_unwind
+    7:   0x515f - plugin.wasm!core[9b3796e30d99ddb7]::panicking::panic_fmt
+    8:   0x46ac - plugin.wasm!std[9b61791517946214]::sys::env::unsupported::env
+    9:   0x468a - plugin.wasm!std[9b61791517946214]::env::vars_os
+   10:   0x4694 - plugin.wasm!std[9b61791517946214]::env::vars
+   11:    0xd98 - plugin.wasm!demo:host/plugin@0.1.0#handle
+
+Caused by:
+    wasm trap: wasm `unreachable` instruction executed
+
+  host table: 0 live entries
 ```
 
 Frame 8, `sys::env::unsupported::env`, is the giveaway. Built for `wasm32-wasip2` instead, the same crate becomes a component directly, with fourteen additional WASI imports:
@@ -614,7 +621,7 @@ A platform that loads arbitrary components can't generate bindings at compile ti
 
 ```text
 $ host --dynamic plugin.wasm "visit /docs" "open secrets"
-compiled plugin.wasm in 21.236003ms
+compiled plugin.wasm in 19.531332ms
 import demo:host/logging@0.1.0
 import demo:host/kv@0.1.0
 export demo:host/plugin@0.1.0
