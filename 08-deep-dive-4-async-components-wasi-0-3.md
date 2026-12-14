@@ -302,7 +302,7 @@ Two things that cost me a compile each. The closure must be `async move`, or the
 Three calls to the async `slow-echo` with 300 ms each, all on the same instance:
 
 ```text
-$ ./flow-host overlap
+$ ./target/release/flow-host overlap
   304 ms  a: started at 1 ms, done at 302 ms
   304 ms  b: started at 2 ms, done at 304 ms
   304 ms  c: started at 2 ms, done at 304 ms
@@ -311,7 +311,7 @@ $ ./flow-host overlap
 All three start within 2 ms and finish together at about 300 ms. While one task waits on the host timer, the instance runs the others. The same three calls through the sync export and the blocking import:
 
 ```text
-$ ./flow-host overlap-sync
+$ ./target/release/flow-host overlap-sync
   901 ms  a: started at 0 ms, done at 300 ms
   901 ms  b: started at 300 ms, done at 600 ms
   901 ms  c: started at 600 ms, done at 901 ms
@@ -322,7 +322,7 @@ Back to back: 900 ms. Each line is printed at 901 ms because the host prints aft
 Then many calls. Each one is a 200 ms wait, all launched at once with `try_join_all` on one instance:
 
 ```text
-$ ./flow-host many 1000; ./flow-host many 10000
+$ ./target/release/flow-host many 1000; ./target/release/flow-host many 10000
 1000 calls of a 200 ms wait on one instance: 206 ms
 last: #999: started at 4 ms, done at 206 ms
 10000 calls of a 200 ms wait on one instance: 269 ms
@@ -382,7 +382,7 @@ impl<D> StreamConsumer<D> for ToChannel {
 ```
 
 ```text
-$ ./flow-host stream
+$ ./target/release/flow-host stream
     0 ms  ticks() returned a stream
   202 ms  item 1
   402 ms  item 2
@@ -407,7 +407,7 @@ The other direction: the host makes a stream from a `Vec` with `StreamReader::ne
 ```
 
 ```text
-$ ./flow-host total
+$ ./target/release/flow-host total
     0 ms  total(1..=1000) = 500500
 ```
 
@@ -455,7 +455,7 @@ impl<D> FutureConsumer<D> for ToOneshot {
 ```
 
 ```text
-$ ./flow-host future
+$ ./target/release/flow-host future
     0 ms  later() returned a future
   302 ms  future resolved: hello from later
 ```

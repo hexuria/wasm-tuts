@@ -328,7 +328,7 @@ impl Guest for Plugin {
 One run, three events. Lines starting `[host]` come from `HostBucket`; `[guest log]` lines are the plugin calling the host's `log`:
 
 ```text
-$ host plugin.wasm "visit /docs" "leak 3" "visit /docs"
+$ ./target/release/host plugin.wasm "visit /docs" "leak 3" "visit /docs"
 compiled plugin.wasm in 19.615221ms
 instantiated in 116.083µs
 handle("visit /docs")
@@ -408,7 +408,7 @@ A call into a component can end three ways, and the host should treat them very 
 `open secrets` and `big 5000` are the first kind; the plugin gets an `Err` it can handle. `nul` sends a key with a NUL byte, which this host treats as a broken contract and refuses with `bail!`:
 
 ```text
-$ host plugin.wasm "nul" "visit /docs"
+$ ./target/release/host plugin.wasm "nul" "visit /docs"
 compiled plugin.wasm in 26.810991ms
 instantiated in 169.486µs
 handle("nul")
@@ -432,7 +432,7 @@ Frame 0 is the shim `wasm-tools component new` generated for the import, so the 
 A guest panic looks the same from outside. On `wasm32-unknown-unknown`, Rust's panic aborts with `unreachable`:
 
 ```text
-$ host plugin.wasm "panic now"
+$ ./target/release/host plugin.wasm "panic now"
 compiled plugin.wasm in 20.022164ms
 instantiated in 148.494µs
 handle("panic now")
@@ -464,7 +464,7 @@ Real plugins use the standard library, and real platforms load components they'v
 The `hello` event reads an environment variable and prints. Built for `wasm32-unknown-unknown` there is no environment, and Rust's standard library panics rather than pretend:
 
 ```text
-$ host plugin.wasm "hello cli"
+$ ./target/release/host plugin.wasm "hello cli"
 compiled plugin.wasm in 23.989943ms
 instantiated in 156.96µs
 handle("hello cli")
@@ -527,7 +527,7 @@ world root {
 Those come from the Rust target/support crates, not from imports we wrote in `wit/host.wit`, and our linker doesn't have them yet:
 
 ```text
-$ host plugin-wasi.wasm "hello cli"
+$ ./target/release/host plugin-wasi.wasm "hello cli"
 compiled plugin-wasi.wasm in 35.196649ms
 Error: component imports instance `wasi:io/poll@0.2.12`, but a matching implementation was not found in the linker
 
@@ -558,7 +558,7 @@ There is a version pitfall before even reaching this point. A plain rustc 1.97.1
 Link WASI but build the context with no grants, and the plugin runs but sees nothing: no variables, and its output goes nowhere.
 
 ```text
-$ host --wasi-bare plugin-wasi.wasm "hello cli"
+$ ./target/release/host --wasi-bare plugin-wasi.wasm "hello cli"
 compiled plugin-wasi.wasm in 40.477208ms
 instantiated in 134.926µs
 handle("hello cli")
@@ -620,7 +620,7 @@ A platform that loads arbitrary components can't generate bindings at compile ti
 ```
 
 ```text
-$ host --dynamic plugin.wasm "visit /docs" "open secrets"
+$ ./target/release/host --dynamic plugin.wasm "visit /docs" "open secrets"
 compiled plugin.wasm in 19.531332ms
 import demo:host/logging@0.1.0
 import demo:host/kv@0.1.0

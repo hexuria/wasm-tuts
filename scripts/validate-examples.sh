@@ -164,6 +164,10 @@ cp target/wasm32-wasip2/release/flow.wasm flow.wasm
 cargo build --release -p flow-host
 ./target/release/flow-host overlap | tee /tmp/lesson08-overlap.out
 grep -q 'done at 302 ms\|done at 301 ms\|done at 300 ms' /tmp/lesson08-overlap.out
+./target/release/flow-host overlap-sync | tee /tmp/lesson08-overlap-sync.out
+grep -q 'done at 901 ms\|done at 900 ms' /tmp/lesson08-overlap-sync.out
+./target/release/flow-host total | grep -q 'total(1..=1000) = 500500'
+./target/release/flow-host future | grep -q 'future resolved: hello from later'
 ./target/release/flow-host stream | tee /tmp/lesson08-stream.out
 grep -q 'stream ended' /tmp/lesson08-stream.out
 ./target/release/flow-host many 1000 | tee /tmp/lesson08-many.out

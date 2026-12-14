@@ -159,7 +159,7 @@ fn breakdown(file: &str) -> Result<()> {
 ```
 
 ```text
-$ ./cold-host breakdown ../warm.wasm
+$ ./target/release/cold-host breakdown warm.wasm
 Engine::default()                               0.146 ms
 Component::new (75 KiB of wasm)                26.416 ms
 engine.precompile_component (-> 213 KiB)       24.275 ms
@@ -267,7 +267,7 @@ $ ls -l warm.wasm warm-wizer.wasm
 The snapshot is about 4.2 MB bigger, and almost all of it is one thing: a 4,201,184-byte data section in 23 segments, the sieve itself. That's the trade, laid out plainly: you ship the result of the computation instead of the computation. `--keep-init-func` keeps `init` exported so the snapshot still matches the `service` world and the same host binds to it. Without it, Wizer removes the export.
 
 ```text
-$ ./cold-host breakdown ../warm-wizer.wasm
+$ ./target/release/cold-host breakdown warm-wizer.wasm
 Engine::default()                               0.145 ms
 Component::new (4171 KiB of wasm)              36.778 ms
 engine.precompile_component (-> 4365 KiB)      30.167 ms
@@ -335,7 +335,7 @@ fn engine(strategy: &str) -> Result<Engine> {
 ```
 
 ```text
-$ ./cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
+$ ./target/release/cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
 component         allocator             instantiate instantiate + request
 warm.wasm         on-demand                 23.6 µs        113.836 ms
 warm.wasm         on-demand-no-cow          76.2 µs        112.982 ms
@@ -408,8 +408,8 @@ fn load(threads: usize, per_thread: usize, mode: &str, file: &str, strategy: &st
 ```
 
 ```text
-$ ./cold-host load 4 5000 reuse ../warm-wizer.wasm pooling
-$ ./cold-host load 4 5000 fresh ../warm-wizer.wasm pooling
+$ ./target/release/cold-host load 4 5000 reuse warm-wizer.wasm pooling
+$ ./target/release/cold-host load 4 5000 fresh warm-wizer.wasm pooling
    … (each run twice, then fresh with the other allocators, then the plain component)
 reuse  4 threads x 5000 on warm-wizer.wasm (pooling):  2662292 req/s   p50      0.8 µs   p99      1.6 µs   max   1738.0 µs
        last thread's final "count": this instance has served 5000 requests (sieve was ready)

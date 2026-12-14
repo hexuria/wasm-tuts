@@ -112,7 +112,7 @@ Two mechanisms, one counting instructions and one counting wall-clock ticks. Bot
 ```
 
 ```text
-$ tenant-host fuel 100000000 "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
+$ ./target/release/tenant-host fuel 100000000 "work 1000" "work 10000" "work 100000" "work 1000000" "spin" "work 1000"
 fuel left after instantiation: 99999974
 "work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 72.22µs
   fuel used 20139
@@ -176,14 +176,14 @@ With `epoch_interruption(true)`, compiled code compares the engine's epoch count
 The comment at line 170 is there because of the first run. A new store's deadline is zero ticks from the epoch at creation, and the ticker has usually moved on by the time you instantiate, so instantiation itself is interrupted:
 
 ```text
-$ SKIP_DEADLINE_FIX=1 tenant-host epoch 5 10 0 "spin"   # reproduce the unfixed ordering
+$ SKIP_DEADLINE_FIX=1 ./target/release/tenant-host epoch 5 10 0 "spin"   # reproduce the unfixed ordering
 Error: wasm trap: interrupt
 ```
 
 With the deadline set first: 5 ticks of 10 ms, no extensions.
 
 ```text
-$ tenant-host epoch 5 10 0 "work 1000000" "spin" "work 1000"
+$ ./target/release/tenant-host epoch 5 10 0 "work 1000000" "spin" "work 1000"
 "work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.90ms
   [deadline] reached at 51ms, interrupting
 "spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 48.63ms
@@ -195,7 +195,7 @@ The kill came at 48.6 ms for a 50 ms budget: the first tick lands anywhere insid
 The deadline callback lets the host decide what happens at the deadline. Here it grants three more windows of 5 ticks, then interrupts:
 
 ```text
-$ tenant-host epoch 5 10 3 "spin"
+$ ./target/release/tenant-host epoch 5 10 3 "spin"
   [deadline] reached at 50ms, granting 5 more ticks
   [deadline] reached at 101ms, granting 5 more ticks
   [deadline] reached at 152ms, granting 5 more ticks
@@ -206,7 +206,7 @@ $ tenant-host epoch 5 10 3 "spin"
 A real host would check something in that callback: whether the tenant has budget left, whether the server is under load, or whether a client is still connected. The callback gets the store's `T`, so the decision can depend on the tenant. With a 1 ms tick and a 1-tick deadline, a 100-million-round job is cut at under a millisecond:
 
 ```text
-$ tenant-host epoch 1 1 0 "work 100000000"
+$ ./target/release/tenant-host epoch 1 1 0 "work 100000000"
   [deadline] reached at 956µs, interrupting
 "work 100000000" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 988.26µs
 ```
@@ -216,7 +216,7 @@ $ tenant-host epoch 1 1 0 "work 100000000"
 The same 50-million-round job, best of 15 runs, with no interruption, with fuel, and with epochs. Three separate runs of the whole benchmark:
 
 ```text
-$ tenant-host bench 50000000   # three times
+$ ./target/release/tenant-host bench 50000000   # three times
 no interruption  best of 15: 95.14ms
 fuel             best of 15: 100.27ms
 epoch            best of 15: 95.35ms
@@ -276,7 +276,7 @@ impl ResourceLimiter for Limits {
 Installed with `store.limiter(|h| &mut h.limits)`, which returns a field of your `T`, so each tenant can carry different limits. A 4 MiB cap:
 
 ```text
-$ tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
+$ ./target/release/tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
   [limiter] memory 0 KiB -> 1088 KiB: allowed
   [limiter] memory 1088 KiB -> 2112 KiB: allowed
 "alloc 1" -> Ok("allocated 1 MiB, linear memory is now 2 MiB") in 544.51µs
@@ -295,7 +295,7 @@ $ tenant-host memory 4 "alloc 1" "alloc 2" "alloc 8" "alloc 1"
 To make the host see the reason directly, `StoreLimitsBuilder::trap_on_grow_failure(true)` turns a refusal into a host error at the point of growth:
 
 ```text
-$ TRAP_ON_GROW=1 tenant-host memory 4 "alloc 2" "alloc 8"
+$ TRAP_ON_GROW=1 ./target/release/tenant-host memory 4 "alloc 2" "alloc 8"
   [limiter] memory 0 KiB -> 1088 KiB: allowed
   [limiter] memory 1088 KiB -> 3136 KiB: allowed
 "alloc 2" -> Ok("allocated 2 MiB, linear memory is now 3 MiB") in 867.59µs
@@ -330,7 +330,7 @@ Deep dive 1 showed that leaked handles live until the store does. `set_max_capac
 ```
 
 ```text
-$ tenant-host table 16 "leak 10" "leak 10" "work 10"
+$ ./target/release/tenant-host table 16 "leak 10" "leak 10" "work 10"
 WASI already holds 0 table entries
 "leak 10" -> Ok("leaked 10 handles") in 384.89µs
 "leak 10" -> host error: resource table has no free keys after 32.93µs
@@ -342,7 +342,7 @@ The push in `open` returns `ResourceTableError::Full`, `?` makes it a host error
 Recursion is limited by `Config::max_wasm_stack`, the most native stack wasm may use (default 512 KiB). At 64 KiB:
 
 ```text
-$ tenant-host stack 64 "recurse 100" "recurse 1000" "recurse 100000"
+$ ./target/release/tenant-host stack 64 "recurse 100" "recurse 1000" "recurse 100000"
 "recurse 100" -> Ok("recursed 100 frames") in 27.04µs
 "recurse 1000" -> Ok("recursed 1000 frames") in 15.78µs
 "recurse 100000" -> Trap::StackOverflow (wasm trap: call stack exhausted) after 82.03µs
@@ -386,7 +386,7 @@ The limits so far are per store. The pooling allocator caps the whole engine: it
 ```
 
 ```text
-$ tenant-host pool 3 16 "work 1000"
+$ ./target/release/tenant-host pool 3 16 "work 1000"
 instance 4 failed: maximum concurrent limit of 3 for component instances reached
 3 instances live
 "work 1000" -> Ok("work(1000) = 0x56b663219f6e38f5") in 30.03µs
@@ -396,7 +396,7 @@ after dropping one store: instantiated
 Instantiation fails cleanly when the pool is full, and a slot comes back the moment its store is dropped. That makes the pool size your admission limit. With the other totals left at their defaults (1000 each on 64-bit):
 
 ```text
-$ tenant-host pool 1000 16
+$ ./target/release/tenant-host pool 1000 16
 instance 334 failed: maximum concurrent limit of 1000 for core instances reached
 333 instances live
 after dropping one store: instantiated
@@ -407,7 +407,7 @@ after dropping one store: instantiated
 `max_memory_size` is checked earlier still. A component whose initial memory is bigger than the slot is rejected when you compile it, before any store exists:
 
 ```text
-$ tenant-host pool 3 1
+$ ./target/release/tenant-host pool 3 1
 Error: module memory does not fit in pooling allocator requirements
 
 Caused by:
@@ -418,7 +418,7 @@ Caused by:
 And at run time it caps growth like a limiter does, with the same result inside a Rust guest:
 
 ```text
-$ tenant-host pool 2 16 "alloc 8" "alloc 32"
+$ ./target/release/tenant-host pool 2 16 "alloc 8" "alloc 32"
 instance 3 failed: maximum concurrent limit of 2 for component instances reached
 2 instances live
 "alloc 8" -> Ok("allocated 8 MiB, linear memory is now 9 MiB") in 4.20ms
@@ -454,10 +454,10 @@ fn tenant_store(engine: &Engine, name: &str) -> Result<Store<Host>> {
 }
 ```
 
-Two tenants on two threads, sharing one engine, one compiled component and one ticker. Tenant A pokes at the filesystem, writes a file, then spins. Tenant B does steady CPU work the whole time:
+Two tenants on two threads, sharing one engine, one compiled component and one ticker. Tenant A pokes at the filesystem, writes a file, then spins. Tenant B does steady CPU work the whole time. Run this in a scratch checkout or move any existing `tenants` directory aside first; the host creates a fresh fixture in it:
 
 ```text
-$ rm -rf tenants && tenant-host isolate
+$ ./target/release/tenant-host isolate
   [guest log Level::Info] tenant b here
 [   0 ms] tenant b: "hello x" -> Ok("hello b") (106µs)
   [guest log Level::Info] tenant a here

@@ -143,30 +143,30 @@ fn run(host: &str, guest: &str) -> Result<String> {
 ## 1. How Wasmtime matches versions
 
 ```text
-$ kv-host 1.0.0 guest-1.0.0.wasm
+$ ./target/release/kv-host 1.0.0 guest-1.0.0.wasm
 guest built against acme:kv@1.0.0
 set greeting: Ok(())
 get greeting: Ok("hello")
 get missing: Err(Error { code: 0, name: "not-found", message: "" })
 
-$ kv-host 1.1.0 guest-1.0.0.wasm
+$ ./target/release/kv-host 1.1.0 guest-1.0.0.wasm
 guest built against acme:kv@1.0.0
 set greeting: Ok(())
 get greeting: Ok("hello")
 get missing: Err(Error { code: 0, name: "not-found", message: "" })
 
-$ kv-host 2.0.0 guest-1.0.0.wasm
+$ ./target/release/kv-host 2.0.0 guest-1.0.0.wasm
 Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
   0: instance export `get` has the wrong type
   1: function implementation is missing
 
-$ kv-host 0.2.1 guest-0.2.0.wasm
+$ ./target/release/kv-host 0.2.1 guest-0.2.0.wasm
 guest built against acme:kv@0.2.0
 set greeting: Ok(())
 get greeting: Ok("hello")
 get missing: Err(Error { code: 0, name: "not-found", message: "" })
 
-$ kv-host 0.3.0 guest-0.2.0.wasm
+$ ./target/release/kv-host 0.3.0 guest-0.2.0.wasm
 Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
   0: instance export `get` has the wrong type
   1: function implementation is missing
@@ -181,19 +181,19 @@ Matching is the first step. The second, for whatever it matched, is a full struc
 ## 2. What breaks, whatever the version says
 
 ```text
-$ kv-host 1.1.0-enum guest-1.0.0.wasm
+$ ./target/release/kv-host 1.1.0-enum guest-1.0.0.wasm
 Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
   0: instance export `get` has the wrong type
   1: type mismatch with results
   2: expected enum of 3 names, found 2 names
 
-$ kv-host 1.1.0-param guest-1.0.0.wasm
+$ ./target/release/kv-host 1.1.0-param guest-1.0.0.wasm
 Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
   0: instance export `set` has the wrong type
   1: type mismatch with parameters
   2: expected 3-tuple, found 2-tuple
 
-$ kv-host 1.0.0 guest-1.1.0.wasm
+$ ./target/release/kv-host 1.0.0 guest-1.1.0.wasm
 Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
   0: instance export `delete` has the wrong type
   1: function implementation is missing
@@ -264,10 +264,10 @@ world app {
   export run: func() -> string;
 }
 
-$ wasm-tools component targets ci-world g100.wasm   # deps at wasi 0.2.9
+$ wasm-tools component targets ci-world guest-1.0.0.wasm   # deps at wasi 0.2.9
 exit status 0
 
-$ wasm-tools component targets ci-world-0.2.12 g100.wasm   # same world, deps at wasi 0.2.12
+$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm   # same world, deps at wasi 0.2.12
 error: failed to validate encoded bytes
 
 Caused by:
@@ -280,12 +280,12 @@ Two things surprised me. First, the world has to list the WASI imports Rust's st
 The exact-version part is only the default. In wasm-tools 1.264.0 there **is** an opt-in `--semver-compatible` flag, and it changes both results above:
 
 ```text
-$ wasm-tools component targets ci-world-0.2.12 g100.wasm
+$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm
 error: failed to validate encoded bytes
 ...
 missing import named `wasi:io/poll@0.2.9`
 
-$ wasm-tools component targets --semver-compatible ci-world-0.2.12 g100.wasm
+$ wasm-tools component targets --semver-compatible ci-world-0.2.12 guest-1.0.0.wasm
 exit status 0
 
 $ wasm-tools component targets ci-world-kv11 guest-1.0.0.wasm
@@ -418,7 +418,7 @@ impl acme::blob::store::Host for Host {
 This is a real version pitfall found during validation: the original draft showed direct typed access through `Resource<BucketData>`, which does not compile against wasmtime 51's generated resource marker. The complete working implementation is `examples/lesson09/res-host/src/main.rs`.
 
 ```text
-$ res-host blob.wasm
+$ ./target/release/res-host blob.wasm
 host:  bucket constructor -> rep 0
 host:  bucket constructor -> rep 1
 guest: made a and b, live buckets = 2
