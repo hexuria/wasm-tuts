@@ -4,6 +4,20 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 step() { printf '\n== %s ==\n' "$*"; }
 
+serve_pid=
+tenant_backup=
+cleanup() {
+  if [ -n "$serve_pid" ]; then
+    kill "$serve_pid" 2>/dev/null || true
+  fi
+  if [ -n "$tenant_backup" ] && [ -d "$tenant_backup/tenants" ]; then
+    rm -rf "$ROOT/examples/lesson06/tenants"
+    mv "$tenant_backup/tenants" "$ROOT/examples/lesson06/tenants"
+    rmdir "$tenant_backup" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
 step 'lesson 01: core modules, wasm-bindgen and WASI'
 cd "$ROOT/examples/lesson01"
 cargo build --manifest-path add/Cargo.toml --target wasm32-unknown-unknown --release
@@ -102,10 +116,20 @@ grep -q 'Trap::CannotEnterComponent' /tmp/lesson06-epoch.out
 grep -q 'refused' /tmp/lesson06-memory.out
 ./target/release/tenant-host bench 50000000 | tee /tmp/lesson06-bench.out
 grep -q '^fuel' /tmp/lesson06-bench.out
+if [ -d tenants ]; then
+  tenant_backup=$(mktemp -d)
+  mv tenants "$tenant_backup/tenants"
+fi
 rm -rf tenants
 ./target/release/tenant-host isolate | tee /tmp/lesson06-isolate.out
 grep -q 'Operation not permitted' /tmp/lesson06-isolate.out
 grep -q 'Trap::Interrupt' /tmp/lesson06-isolate.out
+rm -rf tenants
+if [ -n "$tenant_backup" ]; then
+  mv "$tenant_backup/tenants" tenants
+  rmdir "$tenant_backup" 2>/dev/null || true
+  tenant_backup=
+fi
 
 step 'lesson 07: cold start, Wizer and allocator strategies'
 cd "$ROOT/examples/lesson07"
