@@ -811,7 +811,10 @@ pub fn run(root: &Path, all_lessons: &[PathBuf], args: &[String]) -> ExitCode {
     let edition = format!("Built from commit {commit} ({date})");
     let book_title = "WebAssembly in Rust, Validated";
     let out_dir = crate::target_dir().join("book");
-    let typ_dir = out_dir.join("typ");
+    // Typst requires the input file to be inside `--root`. Keep generated
+    // sources in the checkout even when CARGO_TARGET_DIR points elsewhere;
+    // only the compiled PDF artifacts follow the target directory override.
+    let typ_dir = root.join("target/book/typ");
     let pdf_dir = out_dir.join("pdf");
     for d in [&typ_dir, &pdf_dir.join("lessons"), &pdf_dir.join("parts")] {
         fs::create_dir_all(d).unwrap();
