@@ -171,6 +171,20 @@ fn link_target(label: &str, fallback: &str) -> String {
     format!("{MARK}{label}{MARK}{fallback}{MARK}")
 }
 
+fn pin_commit_links(src: &str, commit: &str) -> String {
+    if commit.is_empty() {
+        return src.to_string();
+    }
+    src.replace(
+        &format!("{REPO_URL}/tree/main/"),
+        &format!("{REPO_URL}/tree/{commit}/"),
+    )
+    .replace(
+        &format!("{REPO_URL}/blob/main/"),
+        &format!("{REPO_URL}/blob/{commit}/"),
+    )
+}
+
 fn resolve_links(src: &str, labels: &HashSet<String>) -> String {
     let mut out = String::with_capacity(src.len());
     let mut rest = src;
@@ -854,7 +868,7 @@ pub fn run(root: &Path, all_lessons: &[PathBuf], args: &[String]) -> ExitCode {
             docs.push(Doc {
                 name: l.pkg.clone(),
                 out: pdf_dir.join("lessons").join(format!("{}.pdf", l.pkg)),
-                typ: resolve_links(&typ, &labels),
+                typ: pin_commit_links(&resolve_links(&typ, &labels), &commit),
             });
         }
     }
@@ -883,7 +897,7 @@ pub fn run(root: &Path, all_lessons: &[PathBuf], args: &[String]) -> ExitCode {
             docs.push(Doc {
                 name: p.slug.clone(),
                 out: pdf_dir.join("parts").join(format!("{}.pdf", p.slug)),
-                typ: resolve_links(&typ, &labels),
+                typ: pin_commit_links(&resolve_links(&typ, &labels), &commit),
             });
         }
         // The complete book.
@@ -913,7 +927,7 @@ pub fn run(root: &Path, all_lessons: &[PathBuf], args: &[String]) -> ExitCode {
         docs.push(Doc {
             name: "wasm-tuts".into(),
             out: pdf_dir.join("wasm-tuts.pdf"),
-            typ: resolve_links(&typ, &labels),
+            typ: pin_commit_links(&resolve_links(&typ, &labels), &commit),
         });
     }
 
