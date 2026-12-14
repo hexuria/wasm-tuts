@@ -1,12 +1,12 @@
 # Multi-tenant hardening
 
-> Markdown export of the interactive page at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4 — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1 and wit-bindgen 0.64.1 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4; runnable commands are in `examples/lesson06/`.
 
 *Rust and WebAssembly, deep dive 2 of 5*
 
 Deep dive 1's host trusted its plugin with unlimited time, memory and handles. This one runs code it doesn't trust, for tenants who don't trust each other. Every limit below was set on a real Wasmtime host and hit on purpose by a real Rust guest, and the output is what came back.
 
-wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97, guest built for wasm32-wasip2. One 4-core Linux VM.
+wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, rustc 1.97, guest built for wasm32-wasip2. The validation machine here had 32 vCPUs; treat every microsecond as hardware-specific.
 
 ## Six ways a tenant can hurt a host
 
@@ -22,6 +22,17 @@ Wasm's sandbox already stops a guest from reading host memory or calling anythin
 | Reaches another tenant                  | A store and a `WasiCtx` per tenant | Your design                           | 7      |
 
 The guest is one Rust component with an event for each misbehaviour (`work N`, `spin`, `alloc MiB`, `recurse N`, `leak N`, plus file events). The host is one binary, `tenant-host`, with a mode per control. The WIT is deep dive 1's.
+
+Build the exact binaries:
+
+```sh
+cd examples/lesson06
+cargo build --release -p tenant --target wasm32-wasip2
+cp target/wasm32-wasip2/release/tenant.wasm tenant.wasm
+cargo build --release -p tenant-host
+```
+
+One source fix was needed while validating: `core::arch::wasm32::memory_size` does not exist when Cargo accidentally compiles the guest for the host target, so the example guards it with `cfg(target_arch = "wasm32")`.
 
 ```rust
 /// A fixed amount of integer work: n rounds of an xorshift step.
@@ -159,7 +170,7 @@ With `epoch_interruption(true)`, compiled code compares the engine's epoch count
 The comment at line 170 is there because of the first run. A new store's deadline is zero ticks from the epoch at creation, and the ticker has usually moved on by the time you instantiate, so instantiation itself is interrupted:
 
 ```text
-$ tenant-host epoch 5 10 0 "spin"   # before the fix
+$ SKIP_DEADLINE_FIX=1 tenant-host epoch 5 10 0 "spin"   # reproduce the unfixed ordering
 Error: wasm trap: interrupt
 ```
 
@@ -169,7 +180,7 @@ With the deadline set first: 5 ticks of 10 ms, no extensions.
 $ tenant-host epoch 5 10 0 "work 1000000" "spin" "work 1000"
 "work 1000000" -> Ok("work(1000000) = 0x3e746a84b0b86f03") in 1.90ms
   [deadline] reached at 51ms, interrupting
-"spin" -> Trap::Interrupt (wasm trap: interrupt) after 48.63ms
+"spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 48.63ms
 "work 1000" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 7.23µs
 ```
 
@@ -183,7 +194,7 @@ $ tenant-host epoch 5 10 3 "spin"
   [deadline] reached at 101ms, granting 5 more ticks
   [deadline] reached at 152ms, granting 5 more ticks
   [deadline] reached at 202ms, interrupting
-"spin" -> Trap::Interrupt (wasm trap: interrupt) after 202.42ms
+"spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 202.42ms
 ```
 
 A real host would check something in that callback: whether the tenant has budget left, whether the server is under load, or whether a client is still connected. The callback gets the store's `T`, so the decision can depend on the tenant. With a 1 ms tick and a 1-tick deadline, a 100-million-round job is cut at under a millisecond:
@@ -191,7 +202,7 @@ A real host would check something in that callback: whether the tenant has budge
 ```text
 $ tenant-host epoch 1 1 0 "work 100000000"
   [deadline] reached at 956µs, interrupting
-"work 100000000" -> Trap::Interrupt (wasm trap: interrupt) after 988.26µs
+"work 100000000" -> Trap::Interrupt (caused by: wasm trap: interrupt) after 988.26µs
 ```
 
 ## 3. What they cost
@@ -312,7 +323,7 @@ WASI already holds 0 table entries
 "work 10" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) after 1.25µs
 ```
 
-The push in `open` returns `ResourceTableError::Full`, `?` makes it a host error, and the call traps. The cap counts every entry in the table, including WASI's own streams and files. This guest had none open yet; deep dive 1's had two after one `println!`. Leave room for them.
+The push in `open` returns `ResourceTableError::Full`, `?` makes it a host error, and the call traps. The cap counts every entry in the table, including WASI's own streams and files. This guest had none open yet; deep dive 1's validated run had one after one `println!`. Leave room for them.
 
 Recursion is limited by `Config::max_wasm_stack`, the most native stack wasm may use (default 512 KiB). At 64 KiB:
 
@@ -448,7 +459,7 @@ $ tenant-host isolate
 [  78 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
 [ 116 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (38ms)
 [ 153 ms] tenant b: "work 20000000" -> Ok("work(20000000) = 0x287db4fc7cfc2623") (37ms)
-[ 202 ms] tenant a: "spin" -> Trap::Interrupt (wasm trap: interrupt) (200ms)
+[ 202 ms] tenant a: "spin" -> Trap::Interrupt (caused by: wasm trap: interrupt) (200ms)
 [ 202 ms] tenant a: "whoami" -> Trap::CannotEnterComponent (wasm trap: cannot enter component instance) (14µs)
 ```
 
