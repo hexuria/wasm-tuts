@@ -1,0 +1,6 @@
+target/
+**/target/
+examples/**/pkg/
+examples/**/*.wasm
+examples/**/*.cwasm
+examples/**/tenants/
