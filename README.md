@@ -15,8 +15,9 @@ Each lesson below was first written as an interactive page with live labs (real 
 | 5 | [Deep dive 1: Embedding Wasmtime in Rust](05-deep-dive-1-embedding-wasmtime.md) | Engine, Component, Linker, Store; `bindgen!` output; host resources and `ResourceTable`; two handle tables; traps versus WIT errors; WASI grants; calling without `bindgen!` | [open](https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx) |
 | 6 | [Deep dive 2: Multi-tenant hardening](06-deep-dive-2-multi-tenant-hardening.md) | Fuel, epochs and deadlines, `ResourceLimiter`, table and stack caps, the pooling allocator, one store per tenant | [open](https://claude.ai/artifact/TTXXWi2Q4rLCRvKpzVQwc4) |
 | 7 | [Deep dive 3: Cold start and scale](07-deep-dive-3-cold-start-and-scale.md) | Where start-up time goes, precompiling, `InstancePre`, Wizer snapshots, memory images and copy-on-write, fresh versus reused instances, scaling across threads | [open](https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi) |
+| 8 | [Deep dive 4: Async components in WASI 0.3](08-deep-dive-4-async-components-wasi-0-3.md) | Where WASI 0.3 stands, async in WIT and the guest, the host side with `Accessor`, many calls on one instance, streams and futures, a real WASI 0.3 guest, the callback ABI traced | [open](https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F) |
 
-More deep dives (WASI 0.3 async, WIT API design) will be added as they are finished.
+Deep dive 5 (WIT API design) will be added when it's finished.
 
 ## Versions used
 
