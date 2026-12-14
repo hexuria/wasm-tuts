@@ -267,7 +267,8 @@ world app {
 $ wasm-tools component targets ci-world guest-1.0.0.wasm   # deps at wasi 0.2.9
 exit status 0
 
-$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm   # same world, deps at wasi 0.2.12
+$ wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm \
+  # same world, deps at wasi 0.2.12
 error: failed to validate encoded bytes
 
 Caused by:

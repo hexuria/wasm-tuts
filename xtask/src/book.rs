@@ -144,7 +144,9 @@ fn wrap_terminal_output(text: &str, width: usize) -> String {
             out.push('\n');
         }
         let len = line.chars().count();
-        if len <= width {
+        // Do not insert a bare newline into a pasted shell command. Long
+        // commands in the Markdown use explicit shell continuations instead.
+        if len <= width || line.trim_start().starts_with('$') {
             out.push_str(line);
             continue;
         }

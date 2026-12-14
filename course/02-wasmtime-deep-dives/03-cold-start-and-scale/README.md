@@ -335,7 +335,8 @@ fn engine(strategy: &str) -> Result<Engine> {
 ```
 
 ```text
-$ ./target/release/cold-host matrix      # 500 instantiations, then 30 instantiate + request, each averaged
+$ ./target/release/cold-host matrix \
+  # 500 instantiations, then 30 instantiate + request, each averaged
 component         allocator             instantiate instantiate + request
 warm.wasm         on-demand                 23.6 µs        113.836 ms
 warm.wasm         on-demand-no-cow          76.2 µs        112.982 ms
