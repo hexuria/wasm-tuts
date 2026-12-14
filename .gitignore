@@ -6,3 +6,4 @@ course/**/*.cwasm
 course/**/tenants/
 
 course/**/out/
+course/**/jco-out/

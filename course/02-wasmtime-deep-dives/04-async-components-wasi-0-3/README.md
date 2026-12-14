@@ -24,14 +24,14 @@ Official sources used for version-sensitive claims: the Bytecode Alliance articl
 
 ## 1. Where WASI 0.3 stands
 
-Short version: the spec is ratified, Wasmtime runs it by default, and Rust guests work through wit-bindgen. The pinned rustc 1.97.1 cannot install prebuilt `wasm32-wasip3` artifacts, but current stable rustc 1.100.1 can; jco transpiles async output, though running it here still needs JSPI support that Node 26.15.0 does not expose.
+Short version: the spec is ratified, Wasmtime runs it by default, and Rust guests work through wit-bindgen. The pinned rustc 1.97.1 cannot install prebuilt `wasm32-wasip3` artifacts, but current stable rustc 1.100.1 can; jco transpiles async output, and that output needs JSPI, which Node 26.15.0 has on by default (Node 22 does not).
 
 | Piece       | Status                                                                                                                                                                                                                                                                                           | How I know                                                                                                         |
 |-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
 | WASI 0.3.0  | Ratified by the WASI Subgroup on June 11, 2026. Patch releases planned about every two months.                                                                                                                                                                                                   | Bytecode Alliance article "WASI 0.3" and the v0.3.0 release on the WASI repo                                       |
 | Wasmtime    | The article says Wasmtime 45 ran the release candidate and 46 ships 0.3.0 with component model async on by default. In 51.0.1, the `wasmtime` crate's default features include `component-model-async`, `wasmtime-wasi`'s defaults are `p1, p2, p3`, and the CLI runs a 0.3 guest with no flags. | The article, plus `Cargo.toml` features and runs here (lesson 7)                                                   |
-| jco         | The article says jco supports all of WASI 0.3. Its async output needs JSPI (`WebAssembly.Suspending`).                                                                                                                                                                                           | The article; jco 1.43 transpiled this component, but Node 26.15.0 here has no JSPI (`WebAssembly.Suspending` and `WebAssembly.promising` are undefined), so I couldn't run its async output |
-| Rust guests | wit-bindgen 0.64 generates async bindings by default. The pinned `rustc 1.97.1` lists `wasm32-wasip3`, but `rustup target add` refuses it: no prebuilt std. Current stable `rustc 1.100.1` is different: it installs the target and this lesson's `p3hello` builds and runs for `wasm32-wasip3`. Thus the blanket claim "Rust has no stable wasip3 target" is false as of 2026-12-14; it is true only for the pinned 1.97.1 toolchain used to reproduce the original text.                                                                                                                                           | Runs here. So both guests on this page are built for `wasm32-wasip2`; their WIT functions are still async.         |
+| jco         | The article says jco supports all of WASI 0.3. Its async output needs JSPI (`WebAssembly.Suspending` and `WebAssembly.promising`). | jco 1.43 transpiled this component, and the output ran on Node 26.15.0, where both JSPI functions exist with no flags (section 8). On Node 22.23.5 it fails with `WebAssembly.Suspending is not a constructor`. |
+| Rust guests | wit-bindgen 0.64 generates async bindings by default. The pinned `rustc 1.97.1` does not list `wasm32-wasip3` at all (`rustup target list --toolchain 1.97.1` shows only `wasm32-wasip1`, `wasm32-wasip1-threads` and `wasm32-wasip2`), and `rustup target add` refuses it: no prebuilt std. The Rust platform-support page for `wasm32-wasip3` lists it as tier 2, first available on stable in Rust 1.100.0. Current stable `rustc 1.100.1` is different: it installs the target and this lesson's `p3hello` builds and runs for `wasm32-wasip3`. Thus the blanket claim "Rust has no stable wasip3 target" is false as of 2026-12-14; it is true only for the pinned 1.97.1 toolchain used to reproduce the original text.                                                                                                                                           | Runs here. So both guests on this page are built for `wasm32-wasip2`; their WIT functions are still async.         |
 
 What changed in the WASI interfaces themselves, from the article and the 0.3.0 WIT that ships inside wasmtime-wasi:
 
@@ -575,6 +575,38 @@ To trace it in a browser without JSPI, I didn't use jco. The lab instantiates th
 
 It's a teaching host, written against what this guest calls. It is not a conforming component model runtime: no type checking of lifts and lowers, no reentrance rules, no backpressure, no cancellation from the caller.
 
+**Addition — running jco's real async output on Node.** The first rewrite of this lesson said jco's async output could not run because Node 26.15.0 lacked JSPI. A second validation run found the opposite: on the Node 26.15.0 that `scripts/setup.sh` installs, `typeof WebAssembly.Suspending` and `typeof WebAssembly.promising` are both `"function"`, with no flag. Node 22.23.5 has neither, and even with its `--experimental-wasm-jspi` flag both stay `undefined` and jco's output fails the same way. The likely cause of the first result is a Node 22 that came earlier on `PATH`; `scripts/validate-examples.sh` now checks the Node version first.
+
+`scripts/jco-async.mjs` runs jco's output for `flow.wasm`, with the `clock` import written in JavaScript (`sleep` returns a promise, `sleep-blocking` spins) and WASI from jco's bundled `preview2-shim`:
+
+```sh
+jco transpile flow.wasm -o jco-out --name flow --instantiation async --no-typescript -q
+node scripts/jco-async.mjs jco-out "$(npm root -g)/@bytecodealliance/jco/node_modules/@bytecodealliance/preview2-shim"
+```
+
+```text
+node v26.15.0: WebAssembly.Suspending is function, WebAssembly.promising is function
+  a: started at 22 ms, done at 329 ms
+  b: started at 56 ms, done at 363 ms
+  c: started at 27 ms, done at 331 ms
+async slow-echo x3: 345 ms
+  a: started at 364 ms, done at 665 ms
+  b: started at 666 ms, done at 966 ms
+  c: started at 967 ms, done at 1267 ms
+sync slow-echo-sync x3: 904 ms
+jco async output ran on JSPI: async calls overlapped, sync calls did not
+```
+
+It is the same result as the Wasmtime host in section 4: three async calls overlap on one instance, and the sync export runs them one after another. Three runs gave 345, 338 and 332 ms for the async calls and 904 ms each time for the sync ones. The emitted `flow.js` has 5 `new WebAssembly.Suspending(...)` sites and 7 uses of `WebAssembly.promising`, so on an engine without JSPI it throws at instantiation with `TypeError: WebAssembly.Suspending is not a constructor`. The script checks first and says so:
+
+```text
+$ /opt/node22/bin/node scripts/jco-async.mjs jco-out "$SHIM"
+node v22.23.5: WebAssembly.Suspending is undefined, WebAssembly.promising is undefined
+this Node has no JSPI, so jco async output cannot run here
+```
+
+Use the hand-written lab host to see the callback ABI one call at a time. Use jco when you want the real thing on Node 26+ or a browser that ships JSPI.
+
 ## 9. Lab: the async ABI, traced
 
 Blue lines are the host calling into the guest (a call or a callback event). Green lines are the guest calling the host (an import or a built-in) and the code it returns. Each run uses a fresh instance.
@@ -716,7 +748,7 @@ Deep dive 2's rule still applies: one store per tenant, then as much concurrency
 
 ## What I couldn't check
 
-- I couldn't run jco's async output: it needs JSPI, and the Node 26.15.0 here lacks both `WebAssembly.Suspending` and `WebAssembly.promising`. The lab's JavaScript host replaces it, and it only covers this guest.
+- jco's async output was run on Node 26.15.0 for `slow-echo` and `slow-echo-sync` only (`scripts/jco-async.mjs`). Its streams (`ticks`, `total`) and futures (`later`) were not exercised through jco, and it was not run in a browser.
 - The status of WASI 0.3, Wasmtime 45 and 46, and jco comes from the Bytecode Alliance article and the WASI release page. What I checked myself is Wasmtime 51 and wit-bindgen 0.64.
 - Cancellation (`subtask.cancel`, dropping a stream from the host), backpressure (`backpressure.set`), `error-context`, stackful lifts and threads weren't tried.
 - Lesson 4 doesn't separate the two causes of the sync slowdown, and I didn't test mixing sync and async across the boundary.
