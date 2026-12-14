@@ -1,8 +1,8 @@
 # Rust and WebAssembly, a hands-on course
 
-Markdown exports of an interactive course on WebAssembly from a Rust developer's point of view: from hand-built modules and linear memory, through wasm-bindgen and the component model, to embedding Wasmtime and running it in production.
+A validated, runnable course on WebAssembly from a Rust developer's point of view: from hand-built modules and linear memory, through wasm-bindgen and the component model, to embedding Wasmtime and running it in production. This branch rewrites the original interactive export against real tool output and includes the complete examples used for validation.
 
-Each lesson below was first written as an interactive page with live labs (real wasm running in the browser) and a quiz. The markdown keeps all the teaching content: prose, code, transcripts, tables and quiz questions with answers (folded under **Answer**). Where a page has a lab, the markdown says what the lab does and links to the live page so you can run it there.
+Each lesson below keeps the original teaching order and quiz questions, but version-sensitive claims, byte sizes, command output and quiz answers were checked against real runs. Where an interactive browser lab cannot be represented in markdown, the lesson links to a runnable replacement under `examples/`. Corrections and additions are marked in the text. See [VALIDATION.md](VALIDATION.md) for the claim-by-claim evidence table, exact versions, fixes and unverified items.
 
 ## Lessons, in order
 
@@ -18,6 +18,11 @@ Each lesson below was first written as an interactive page with live labs (real 
 | 8 | [Deep dive 4: Async components in WASI 0.3](08-deep-dive-4-async-components-wasi-0-3.md) | Where WASI 0.3 stands, async in WIT and the guest, the host side with `Accessor`, many calls on one instance, streams and futures, a real WASI 0.3 guest, the callback ABI traced | [open](https://claude.ai/artifact/PJhxz6nDwLT3FKYX6SrR3F) |
 | 9 | [Deep dive 5: WIT API design](09-deep-dive-5-wit-api-design.md) | How Wasmtime matches package versions, what breaks whatever the version says, `@since` and `@unstable`, checking a component in CI, own and borrow resources, designing for change | [open](https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95) |
 
-## Versions used
+## Reproduce
 
-Examples were built and run with rustc 1.97 (edition 2024), wasm-bindgen 0.2.130, wit-bindgen 0.64, jco 1.43 and Wasmtime 51. Code blocks are excerpts of source that was compiled, and command output is pasted from real runs.
+```sh
+./scripts/setup.sh
+./scripts/validate-examples.sh
+```
+
+`setup.sh` installs the pinned toolchain: rustc 1.97.1 (edition 2024), wasm-bindgen 0.2.130, wit-bindgen 0.64.1, wasm-tools 1.264.0, jco 1.43.0, Node 26.15.0, wac 0.12.1, wasm-opt/binaryen 134.a and Wasmtime 51.0.1. `validate-examples.sh` builds and runs every example in `examples/lesson01` through `examples/lesson09`. GitHub Actions runs both commands. A Devin repository blueprint also runs `scripts/setup.sh` so future Devin sessions start with the same toolchain.
