@@ -1,0 +1,195 @@
+
+=== host 1.0.0 guest guest-1.0.0.wasm rc=0 ===
+guest built against acme:kv@1.0.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 1.0.0 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `delete` has the wrong type
+    1: function implementation is missing
+
+=== host 1.0.0 guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 1.0.1 guest guest-1.0.0.wasm rc=0 ===
+guest built against acme:kv@1.0.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 1.0.1 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `delete` has the wrong type
+    1: function implementation is missing
+
+=== host 1.0.1 guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 1.1.0 guest guest-1.0.0.wasm rc=0 ===
+guest built against acme:kv@1.0.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 1.1.0 guest guest-1.1.0.wasm rc=0 ===
+guest built against acme:kv@1.1.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+delete greeting: Ok(())
+get greeting after delete: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 1.1.0 guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 1.1.0-enum guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: type mismatch with results
+    2: expected enum of 3 names, found 2 names
+
+=== host 1.1.0-enum guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: type mismatch with results
+    2: expected enum of 3 names, found 2 names
+
+=== host 1.1.0-enum guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 1.1.0-param guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `set` has the wrong type
+    1: type mismatch with parameters
+    2: expected 3-tuple, found 2-tuple
+
+=== host 1.1.0-param guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `set` has the wrong type
+    1: type mismatch with parameters
+    2: expected 3-tuple, found 2-tuple
+
+=== host 1.1.0-param guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 2.0.0 guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 2.0.0 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 2.0.0 guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.2.0 guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.2.0 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.2.0 guest guest-0.2.0.wasm rc=0 ===
+guest built against acme:kv@0.2.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 0.2.1 guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.2.1 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.2.1 guest guest-0.2.0.wasm rc=0 ===
+guest built against acme:kv@0.2.0
+set greeting: Ok(())
+get greeting: Ok("hello")
+get missing: Err(Error { code: 0, name: "not-found", message: "" })
+run returned: done
+
+=== host 0.3.0 guest guest-1.0.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.0.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.3.0 guest guest-1.1.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@1.1.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing
+
+=== host 0.3.0 guest guest-0.2.0.wasm rc=1 ===
+Error: component imports instance `acme:kv/store@0.2.0`, but a matching implementation was not found in the linker
+
+Caused by:
+    0: instance export `get` has the wrong type
+    1: function implementation is missing

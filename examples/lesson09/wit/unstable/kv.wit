@@ -1,0 +1,19 @@
+package acme:kv@1.1.0;
+
+interface store {
+  set: func(key: string, value: string) -> result<_, error>;
+  get: func(key: string) -> result<option<string>, error>;
+  @unstable(feature = experimental-delete)
+  delete: func(key: string) -> result<_, error>;
+
+  enum error {
+    read-only,
+    not-found,
+    backend(string),
+  }
+}
+
+world app {
+  import store;
+  export run: func() -> result<string, string>;
+}

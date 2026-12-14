@@ -1,0 +1,17 @@
+package acme:kv@0.1.0;
+
+interface store {
+  set: func(key: string, value: string) -> result<_, error>;
+  get: func(key: string) -> result<option<string>, error>;
+
+  enum error {
+    read-only,
+    not-found,
+    backend(string),
+  }
+}
+
+world app {
+  import store;
+  export run: func() -> result<string, string>;
+}

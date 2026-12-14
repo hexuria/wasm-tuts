@@ -1,0 +1,15 @@
+package acme:kv@0.2.0;
+
+interface store {
+  enum error {
+    not-found,
+    denied,
+  }
+  get: func(key: string) -> result<string, error>;
+  set: func(key: string, value: string) -> result<_, error>;
+}
+
+world app {
+  import store;
+  export run: func() -> string;
+}

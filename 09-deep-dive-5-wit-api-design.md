@@ -1,12 +1,30 @@
 # WIT API design
 
-> Markdown export of the interactive page at https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95 — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with wasmtime 51.0.1, wasm-tools 1.264.0, wit-bindgen 0.64.1 and rustc 1.97.1. The original interactive page is at https://claude.ai/artifact/HgtZrvYoWWLQBbdeDBbj95; the version matrix, resource host and CI-target examples are in `examples/lesson09/`.
 
 *Rust and WebAssembly, deep dive 5 of 5*
 
 Once another team builds a component against your WIT, every change you make is a question: will their binary still link? This part answers it with runs instead of rules of thumb. One small interface in nine versions, three guests, a Wasmtime host for each version, and all 27 pairs tried. Then resources, where the question is who owns what.
 
 wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264, rustc 1.97, guests built for wasm32-wasip2.
+
+Reproduce the core evidence with:
+
+```sh
+cd examples/lesson09
+cargo build --release -p kv_guest_0_2_0 --target wasm32-wasip2
+cargo build --release -p kv_guest_1_0_0 --target wasm32-wasip2
+cargo build --release -p kv_guest_1_1_0 --target wasm32-wasip2
+cp target/wasm32-wasip2/release/kv_guest_0_2_0.wasm guest-0.2.0.wasm
+cp target/wasm32-wasip2/release/kv_guest_1_0_0.wasm guest-1.0.0.wasm
+cp target/wasm32-wasip2/release/kv_guest_1_1_0.wasm guest-1.1.0.wasm
+cargo build --release -p kv-host
+./target/release/kv-host 1.1.0 guest-1.0.0.wasm
+wasm-tools component targets ci-world guest-1.0.0.wasm
+wasm-tools component targets --semver-compatible ci-world-0.2.12 guest-1.0.0.wasm
+```
+
+The complete captured matrix is checked in as `examples/lesson09/matrix-results.tsv` and `matrix-output.txt`.
 
 ## The experiment
 
@@ -259,7 +277,25 @@ Caused by:
 
 Two things surprised me. First, the world has to list the WASI imports Rust's std brings in, so I included `wasi:cli/imports`. Second, unlike the runtime, `targets` compares version names exactly: the guest imports WASI 0.2.9, and a world built from the 0.2.12 WIT that ships with Wasmtime fails, although Wasmtime itself links those happily. The same happens with `acme:kv`: checking the 1.0.0 guest against the 1.1.0 WIT reports "missing import named `acme:kv/store@1.0.0`".
 
-So use `targets` to check a component against the exact WIT it was built from, and test cross-version compatibility by instantiating against the host you'll ship, as this page does. I didn't find a flag that makes `targets` semver-aware in this version.
+The exact-version part is only the default. In wasm-tools 1.264.0 there **is** an opt-in `--semver-compatible` flag, and it changes both results above:
+
+```text
+$ wasm-tools component targets ci-world-0.2.12 g100.wasm
+error: failed to validate encoded bytes
+...
+missing import named `wasi:io/poll@0.2.9`
+
+$ wasm-tools component targets --semver-compatible ci-world-0.2.12 g100.wasm
+exit status 0
+
+$ wasm-tools component targets ci-world-kv11 guest-1.0.0.wasm
+error: ... missing import named `acme:kv/store@1.0.0`
+
+$ wasm-tools component targets --semver-compatible ci-world-kv11 guest-1.0.0.wasm
+exit status 0
+```
+
+So the original claim "`targets` only accepts exact versions" is wrong for wasm-tools 1.264.0. The accurate rule is: exact matching is the default, `--semver-compatible` performs canonical-name semver matching, and runtime compatibility should still be tested by instantiating against the host you'll ship.
 
 ## 5. Resources: own and borrow
 
@@ -337,33 +373,49 @@ export!(App);
 And the host, which logs whether each handle it receives is owned:
 
 ```rust
-        self.table.get(&b).unwrap().entries.len() as u32
+// The generated Bucket is only a marker type in wasmtime 51. ResourceTable
+// stores our BucketData, while the generated trait passes Resource<Bucket>.
+fn bucket_data<'a>(table: &'a mut ResourceTable, r: &Resource<Bucket>) -> &'a mut BucketData {
+    table.get_any_mut(r.rep()).unwrap().downcast_mut::<BucketData>().unwrap()
+}
+
+impl acme::blob::store::HostBucket for Host {
+    fn new(&mut self, name: String) -> Resource<Bucket> {
+        let r = self.table.push(BucketData { name, entries: HashMap::new() }).unwrap();
+        Resource::<Bucket>::new_own(r.rep())
     }
-    fn drop(&mut self, b: Resource<BucketData>) -> Result<()> {
-        let d = self.table.delete(b)?;
-        self.live -= 1;
+
+    fn len(&mut self, self_: Resource<Bucket>) -> u32 {
+        bucket_data(&mut self.table, &self_).entries.len() as u32
+    }
+
+    fn drop(&mut self, rep: Resource<Bucket>) -> wasmtime::Result<()> {
+        // Re-tag the same raw table slot as the concrete type stored there.
+        let d: BucketData = self.table.delete(Resource::<BucketData>::new_own(rep.rep()))?;
         println!("host:  drop called for bucket {:?}", d.name);
         Ok(())
     }
 }
 
 impl acme::blob::store::Host for Host {
-    fn copy_into(&mut self, src: Resource<BucketData>, dst: Resource<BucketData>) {
+    fn copy_into(&mut self, src: Resource<Bucket>, dst: Resource<Bucket>) {
         println!("host:  copy-into got src as {} (rep {}), dst as {} (rep {})",
             kind(&src), src.rep(), kind(&dst), dst.rep());
-        let entries = self.table.get(&src).unwrap().entries.clone();
-        self.table.get_mut(&dst).unwrap().entries.extend(entries);
+        let entries = bucket_data(&mut self.table, &src).entries.clone();
+        bucket_data(&mut self.table, &dst).entries.extend(entries);
     }
-    fn archive(&mut self, b: Resource<BucketData>) -> u32 {
+
+    fn archive(&mut self, b: Resource<Bucket>) -> u32 {
         println!("host:  archive got b as {} (rep {})", kind(&b), b.rep());
-        let d = self.table.delete(b).unwrap();
-        self.live -= 1;
+        let d: BucketData = self.table.delete(Resource::<BucketData>::new_own(b.rep())).unwrap();
         let n = d.entries.len() as u32;
-        self.archived.push(d);
+        self.archived.push((d.name, n));
         n
     }
 }
 ```
+
+This is a real version pitfall found during validation: the original draft showed direct typed access through `Resource<BucketData>`, which does not compile against wasmtime 51's generated resource marker. The complete working implementation is `examples/lesson09/res-host/src/main.rs`.
 
 ```text
 $ res-host blob.wasm

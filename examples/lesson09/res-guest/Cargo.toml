@@ -1,0 +1,13 @@
+[package]
+name = "resource-guest"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wit-bindgen = "=0.64.1"
+
+[features]
+misuse = []
+
+[lib]
+crate-type = ["cdylib"]
