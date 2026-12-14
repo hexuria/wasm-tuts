@@ -1,12 +1,25 @@
 # Embedding Wasmtime in Rust
 
-> Markdown export of the interactive page at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx — labs and quizzes run there.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and wasm-tools 1.264.0 on a 32-vCPU x86_64 Linux VM. The original interactive page is at https://claude.ai/artifact/AjffD6HDrDkkLnwsKypDrx; the complete host and guest are in `examples/lesson05/`.
 
 *Rust and WebAssembly, deep dive 1 of 5*
 
 Parts one to three ran components with `wasmtime run`, `wasmtime serve` and jco. This one is the other side: a Rust program that is the runtime. It compiles a plugin component, hands it a logger and a key-value store it implements itself, keeps the plugin's handles in its own table, survives the plugin's traps, and links WASI with exactly the access it chooses.
 
-Built and run with rustc 1.97, wasmtime 51.0.1, wasmtime-wasi 51.0.1, wit-bindgen 0.64.1, wasm-tools 1.264 and jco 1.43. All output on this page is real; timings are from one 4-core Linux container.
+Build and run the same evidence with:
+
+```sh
+cd examples/lesson05
+cargo build --release -p plugin --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/plugin.wasm -o plugin.wasm
+cargo build --release -p plugin --target wasm32-wasip2
+cp target/wasm32-wasip2/release/plugin.wasm plugin-wasi.wasm
+cargo build --release -p host
+./target/release/host plugin.wasm 'visit /' 'leak 3' 'visit /'
+SHOW_TABLE=1 ./target/release/host --wasi plugin-wasi.wasm 'hello cli' 'list'
+```
+
+Timings in the transcripts below are machine-dependent; resource lifetimes, traps and table counts are the stable part.
 
 ## Part A: a host program
 
@@ -59,10 +72,10 @@ Every Wasmtime host is built from the same five pieces. Getting their lifetimes 
 | Type          | What it is                                                                                                                   | Lives                              | Cost here                               |
 |---------------|------------------------------------------------------------------------------------------------------------------------------|------------------------------------|-----------------------------------------|
 | `Engine`      | Compiler settings and the shared code memory. Cheap to clone (it's reference counted) and shared across threads.             | The whole process                  | Created once                            |
-| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 20 to 50 ms to compile the 59 KB plugin |
+| `Component`   | Compiled machine code for one component. Immutable, shareable, instantiable any number of times.                             | As long as you keep it             | 15 to 27 ms to compile the 44,647-byte wrapped plugin on the validation machine |
 | `Linker<T>`   | A table from import names to host functions. Holds no instance state, so one linker serves every store.                      | Built once, reused                 | Negligible                              |
 | `Store<T>`    | Owns instances, their linear memories, their handle tables and your `T`. Nothing inside is freed until the store is dropped. | One per tenant, request or session | The unit of isolation                   |
-| `PluginWorld` | The bindings struct `bindgen!` generates. Just indices into a store; every call takes `&mut store`.                          | As long as its store               | 88 to 190 µs to instantiate             |
+| `PluginWorld` | The bindings struct `bindgen!` generates. Just indices into a store; every call takes `&mut store`.                          | As long as its store               | 139 to 377 µs to instantiate on the validation machine             |
 
 The split is the point. Compile once into a `Component`, build one `Linker`, then make as many cheap `Store`s as you have tenants. Deep dives 2 and 3 lean on this: a store is what you put limits on, and instantiation is what you make fast.
 
@@ -330,7 +343,7 @@ handle("leak 3")
   [guest log Level::Debug] guest holds handle 1
   [host] open("stats") -> table rep 1
   [guest log Level::Debug] guest holds handle 2
-  [host] open("stats") -> table rep 2
+  [host] open("stats") -> table rep 1
   [guest log Level::Debug] guest holds handle 3
   -> Ok("leaked 3 handles")
   host table: 3 live entries
@@ -541,7 +554,7 @@ compiled plugin-wasi.wasm in 40.477208ms
 instantiated in 134.926µs
 handle("hello cli")
   -> Ok("said hello to nobody")
-  host table: 2 live entries
+  host table: 1 live entries
 ```
 
 Grant one variable and capture stdout in memory:
@@ -553,22 +566,21 @@ instantiated in 124.145µs
 handle("hello cli")
 1 env vars visible
   -> Ok("said hello to ada")
-  host table: 2 live entries
+  host table: 1 live entries
 handle("list")
-  [host] open("stats") -> table rep 2
-  [host] keys() on rep 2, owned: false
-  [host] drop bucket "stats" (table rep 2)
+  [host] open("stats") -> table rep 1
+  [host] keys() on rep 1, owned: false
+  [host] drop bucket "stats" (table rep 1)
   -> Ok("")
-  host table: 2 live entries
-  live rep 0: wasi output-stream
-  live rep 1: wasi output-stream
-captured stdout: "hello, ada, from cli\n"
+  host table: 1 live entries
+  live rep 0: dyn core::any::Any
+captured stdout: "1 env vars visible\nhello, ada, from cli\n"
 ```
 
 Three things in that output:
 
 - **One variable visible**, the one the host granted. No arguments, no files, no sockets, no inherited environment: WASI here is capability-based by construction, so leaving a builder call out is the same as denying it.
-- **WASI's resources share our table.** After `hello`, slots 0 and 1 hold two WASI output streams the guest's std kept open (stdout and stderr), so our bucket gets slot 2. One table per store, for everyone's resources.
+- **WASI's resources share our table.** In the validated wasmtime-wasi 51.0.1 run, slot 0 held one resource entry after `hello` (the captured stdout pipe; inherited stderr did not appear as a second guest resource), so our bucket got slot 1. The original draft claimed two entries and slot 2; that did not reproduce. `ResourceTable` only reports the entry as `dyn core::any::Any` when inspected this way. One table per store, for everyone's resources.
 - **`owned: false`** on `keys()`: a method's `self` arrives as a borrowed handle, as lesson 2 said.
 
 Two things a production host does that this one doesn't: use `add_to_linker_async` with an async store so WASI I/O doesn't block a thread (deep dive 4), and give each tenant its own `WasiCtx` with its own preopened directory and nothing else (deep dive 2).
