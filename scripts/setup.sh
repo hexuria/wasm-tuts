@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+CALLER_PATH=$PATH
 
 # Reproducible Ubuntu x86_64 toolchain for the wasm-tuts examples.
 # Rust is pinned to the stable 1.97.1 release because the tutorials record
@@ -142,6 +143,12 @@ done
 "${SUDO[@]}" env PATH="$PATH" npm install -g "@bytecodealliance/jco@${JCO_VERSION}"
 if [[ -x "$NODE_OPT/bin/jco" ]]; then
   "${SUDO[@]}" ln -sf "$NODE_OPT/bin/jco" /usr/local/bin/jco
+fi
+
+resolved_node=$(PATH="$CALLER_PATH:/usr/local/bin" command -v node || true)
+if [[ "$resolved_node" != /usr/local/bin/node ]] && [[ "$resolved_node" != "$NODE_OPT/bin/node" ]]; then
+  echo "warning: 'node' on PATH is $resolved_node ($("$resolved_node" --version 2>/dev/null || echo unknown)), not the pinned v${NODE_VERSION}." >&2
+  echo "warning: put /usr/local/bin first on PATH, or lesson 08's jco async check will fail (Node < 26 has no JSPI)." >&2
 fi
 
 printf '\nInstalled versions:\n'
