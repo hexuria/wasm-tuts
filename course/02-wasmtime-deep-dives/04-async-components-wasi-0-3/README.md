@@ -577,11 +577,11 @@ It's a teaching host, written against what this guest calls. It is not a conform
 
 **Addition — running jco's real async output on Node.** The first rewrite of this lesson said jco's async output could not run because Node 26.15.0 lacked JSPI. A second validation run found the opposite: on the Node 26.15.0 that `scripts/setup.sh` installs, `typeof WebAssembly.Suspending` and `typeof WebAssembly.promising` are both `"function"`, with no flag. Node 22.23.5 has neither, and even with its `--experimental-wasm-jspi` flag both stay `undefined` and jco's output fails the same way. The likely cause of the first result is a Node 22 that came earlier on `PATH`; `scripts/validate-examples.sh` now checks the Node version first.
 
-`scripts/jco-async.mjs` runs jco's output for `flow.wasm`, with the `clock` import written in JavaScript (`sleep` returns a promise, `sleep-blocking` spins) and WASI from jco's bundled `preview2-shim`:
+`scripts/jco-async.mjs` runs jco's output for `flow.wasm`, with the `clock` import written in JavaScript (`sleep` returns a promise, `sleep-blocking` spins) and WASI from jco's bundled `preview2-shim`. The shim path is found from the `jco` on `PATH`, not from `npm root -g`, because another Node's npm can come first on `PATH` (an nvm install, for example) while `jco` is still the course's:
 
 ```sh
 jco transpile flow.wasm -o jco-out --name flow --instantiation async --no-typescript -q
-node scripts/jco-async.mjs jco-out "$(npm root -g)/@bytecodealliance/jco/node_modules/@bytecodealliance/preview2-shim"
+node scripts/jco-async.mjs jco-out "$(dirname "$(dirname "$(readlink -f "$(command -v jco)")")")/node_modules/@bytecodealliance/preview2-shim"
 ```
 
 ```text

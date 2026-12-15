@@ -199,7 +199,7 @@ fi
 grep -q 'wasi:clocks/monotonic-clock@0.3.0' /tmp/lesson08-p3-off.out
 rm -rf jco-out
 jco transpile flow.wasm -o jco-out --name flow --instantiation async --no-typescript -q
-node scripts/jco-async.mjs jco-out "$(npm root -g)/@bytecodealliance/jco/node_modules/@bytecodealliance/preview2-shim" | tee /tmp/lesson08-jco-async.out
+node scripts/jco-async.mjs jco-out "$(dirname "$(dirname "$(readlink -f "$(command -v jco)")")")/node_modules/@bytecodealliance/preview2-shim" | tee /tmp/lesson08-jco-async.out
 grep -q 'async calls overlapped, sync calls did not' /tmp/lesson08-jco-async.out
 
 step 'lesson 09: WIT versioning and resources'
