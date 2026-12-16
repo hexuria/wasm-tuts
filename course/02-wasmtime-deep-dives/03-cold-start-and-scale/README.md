@@ -1,6 +1,6 @@
 # Cold start and scale
 
-> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and `wasmtime wizer` on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM (125 GiB RAM). The original interactive page is at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi; the host and guest are in `course/02-wasmtime-deep-dives/03-cold-start-and-scale/`.
+> Grounded rewrite, validated on 2026-12-14 with rustc 1.97.1, wasmtime/wasmtime-wasi 51.0.1, wit-bindgen 0.64.1 and `wasmtime wizer` on a 32-vCPU Intel Xeon Platinum 8259CL Linux VM (125 GiB RAM), then re-measured on a second machine, a 4-vCPU Xeon VM on Linux 6.18 (section 7 shows both). The original interactive page is at https://claude.ai/artifact/AHfTHjHPdfSS5c2poWXSgi; the host and guest are in `course/02-wasmtime-deep-dives/03-cold-start-and-scale/`.
 
 *Rust and WebAssembly, deep dive 3 of 5*
 
@@ -447,7 +447,9 @@ The last two lines of the transcript put the guest's setup back in. Fresh instan
 
 ## 7. Across threads: the part that didn't scale
 
-One thread doing fresh instances managed about 19.5k requests a second in the validation rerun. Four threads did better in absolute throughput, but only about 2.2× better rather than 4×; the cost per fresh instance rose sharply. Three repeated 4-thread comparisons also contradicted the original draft's claim that batched decommits always helped:
+The answer depends on the machine, and two validation machines disagreed about the details. Both agree on the headline: fresh instances don't scale with threads the way the guest's own work would.
+
+Machine A, a 32-vCPU Xeon Platinum 8259CL VM on Linux 6.8 (2,000 requests per thread):
 
 ```text
 pooling        1 thread x 2000: 19500 req/s
@@ -458,16 +460,31 @@ pooling-batch  2 threads x 2000: 18796 req/s
 pooling-batch  4 threads x 2000: 20065 req/s
 ```
 
-Separate 4-thread, 5,000-request runs told the same story: default pooling was 36,490, 40,967 and 32,023 req/s; `decommit_batch_size(64)` was 21,416, 20,720 and 20,290 req/s. `linear_memory_keep_resident(2 MiB)` was also worse (22,393 req/s against 41,289 in the paired run), while `pagemap_scan` was essentially unchanged (41,727 against 41,289). These are one machine's numbers, but they are reproducible enough here that the original universal advice "batching helps" must be narrowed.
+Four threads were only about 2.2 times one thread, and in separate 4-thread, 5,000-request runs `decommit_batch_size(64)` was consistently slower: default pooling 36,490, 40,967 and 32,023 req/s against batching 21,416, 20,720 and 20,290 req/s.
+
+Machine B, a 4-vCPU Xeon VM on Linux 6.18 (CPU reported as `Intel(R) Xeon(R) Processor @ 2.10GHz`), three rounds of `cold-host load <threads> 5000 fresh warm-wizer.wasm <strategy>`:
+
+```text
+pooling        1 thread:  34384  35664  32181 req/s
+pooling        2 threads: 12694  13488  13013 req/s
+pooling        4 threads: 19625  19659  18341 req/s
+pooling-batch  1 thread:  42017  51213  43170 req/s
+pooling-batch  2 threads: 23095  24630  23012 req/s
+pooling-batch  4 threads: 33436  33201  33347 req/s
+```
+
+Here four threads were slower than one, which is what the original page reported (its numbers: 39.5k on one thread, 12.4k on two), and batching helped in every round, about 1.7 times at four threads. `linear_memory_keep_resident(2 MiB)` was worse on both machines (machine B, two 4-thread runs: 15,038 and 14,608 req/s against 20,046 and 18,300 for the default), and `pagemap_scan` made no clear difference on either (18,812 and 19,249).
+
+So the original advice "batching helps" is not universal, and neither is the opposite. Run `cold-host load` for each strategy on the hardware and kernel you deploy to before you pick one.
 
 To find out why fresh instances cost more than reuse, the original experiment ran fresh instantiations under `strace`. The default pooling run made about three `madvise` calls per instance, including `MADV_DONTNEED` over the instance's whole memory slot. That's how the pool resets a slot for its next tenant: it tells the kernel to throw the pages away, so the next instance sees the copy-on-write image again.
 
-Throwing pages away changes the process's page tables, and every core that might have those pages in its TLB has to be told. With one thread that's cheap. With several threads on several cores, each reset interrupts the others. That explanation still fits the poor scaling, but it does **not** predict that batching is automatically faster: in this rerun batching kept slots dirty for longer and was consistently slower. Treat the TLB/shootdown explanation as inference, not a directly measured fact.
+Throwing pages away changes the process's page tables, and every core that might have those pages in its TLB has to be told. With one thread that's cheap. With several threads on several cores, each reset interrupts the others. That explanation still fits the poor scaling, but it does not tell you whether batching wins. Machine B shows what batching changes. Under `strace -f -c`, 2,000 fresh instances with the default pool made 6,001 `madvise` calls (three per instance, as the original page said). With `decommit_batch_size(64)` they made 1 `madvise` and 93 `process_madvise` calls. Fewer, larger resets mean fewer interruptions for the other cores, which fits batching's win there. Why machine A lost with batching was not established. Its kernel was older (6.8), but whether it took the `process_madvise` path was not checked. Treat the TLB-shootdown explanation as inference, not a directly measured fact.
 
 | Setting                              | What it does                                                           | Result in this validation rerun                                      |
 |--------------------------------------|------------------------------------------------------------------------|---------------------------------------------------------------------|
-| `decommit_batch_size(64)`            | Queues freed slots and resets them 64 at a time                        | Worse here: about half the default throughput in repeated 4-thread runs |
-| `linear_memory_keep_resident(2 MiB)` | Resets the first 2 MiB with `memset` instead of `madvise`              | Worse here in the paired 4-thread run                               |
+| `decommit_batch_size(64)`            | Queues freed slots and resets them 64 at a time                        | Machine A: about half the default at 4 threads. Machine B: about 1.7 times the default |
+| `linear_memory_keep_resident(2 MiB)` | Resets the first 2 MiB with `memset` instead of `madvise`              | Worse on both machines at 4 threads                                 |
 | `pagemap_scan(Enabled::Yes)`         | Asks Linux 6.7+ which pages were dirtied and resets only those         | No measurable change here                                           |
 
 The deeper fixes are architectural. Reuse instances within one tenant as lesson 6 described, keep resets off the hot path, or give each core its own process so page-table changes stay local. I didn't test the multi-process layout; it's the standard answer, not a measured one here.
@@ -602,11 +619,11 @@ That leftover state is the whole security cost of reuse.
 
 **(b)** About three madvise calls per instance resetting pool slots, which disturb every core
 
-Resetting a slot discards pages, which changes page tables process-wide. In this validation rerun, batching decommits did **not** help; it was slower.
+Resetting a slot discards pages, which changes page tables process-wide. Machine B's `strace` counted 6,001 `madvise` calls for 2,000 fresh instances. Whether batching those resets helps depended on the machine: it was faster on machine B and slower on machine A.
 
 </details>
 
-**8.** Which pool settings made throughput worse in the validation rerun?
+**8.** Which pool setting made 4-thread fresh-instance throughput worse on both validation machines?
 
 - (a) decommit_batch_size(64) only
 - (b) linear_memory_keep_resident(2 MiB) only
@@ -615,15 +632,16 @@ Resetting a slot discards pages, which changes page tables process-wide. In this
 
 <details><summary>Answer</summary>
 
-**(d)** both decommit_batch_size(64) and linear_memory_keep_resident(2 MiB)
+**(b)** linear_memory_keep_resident(2 MiB) only
 
-Batching was consistently slower in repeated 4-thread runs here, and keep-resident was slower in its paired run. `pagemap_scan` was unchanged. This corrects the original answer, which treated batching as a universal win.
+Keep-resident was slower on both machines. `pagemap_scan` made no clear difference on either. `decommit_batch_size(64)` split them: about half the default on machine A, about 1.7 times the default on machine B. The original answer treated batching as a universal win, and the first rewrite treated it as a universal loss. Neither holds on every machine.
 
 </details>
 
 ## What I couldn't check
 
-- Every number comes from one 32-vCPU VM. Run-to-run noise was visible, but the sign of the batching result was consistent across three repeated comparisons. Read the ratios, not the exact figures.
+- The numbers come from two VMs, and they disagree about batching. On each machine the sign of the batching result was the same across three rounds. Read the ratios, not the exact figures, and measure on your own hardware.
+- Machine A's poor batching result was not explained. Its syscall pattern was not traced.
 - The TLB-shootdown explanation in lesson 7 is my inference from the `madvise` counts and the thread scaling. I didn't measure shootdowns, and I didn't test one process per core.
 - `pagemap_scan` appeared not to take effect here (same `madvise` count, no `ioctl`). I didn't find out whether that's this kernel, this VM or my configuration.
 - The Wizer limits on imports and reference types are quoted from `wasmtime wizer --help`; I didn't write a guest that breaks them.

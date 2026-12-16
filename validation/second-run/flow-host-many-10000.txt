@@ -1,0 +1,6 @@
+10000 calls of a 200 ms wait on one instance: 256 ms
+last: #9999: started at 38 ms, done at 258 ms
+10000 calls of a 200 ms wait on one instance: 253 ms
+last: #9999: started at 34 ms, done at 253 ms
+10000 calls of a 200 ms wait on one instance: 251 ms
+last: #9999: started at 29 ms, done at 250 ms

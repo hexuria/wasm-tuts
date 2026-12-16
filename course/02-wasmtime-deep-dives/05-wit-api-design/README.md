@@ -26,6 +26,14 @@ wasm-tools component targets --semver-compatible ci-world-0.2.12 guest-1.0.0.was
 
 The complete captured matrix is checked in as `course/02-wasmtime-deep-dives/05-wit-api-design/matrix-results.tsv` and `matrix-output.txt`.
 
+**Addition — re-run the whole matrix.** `scripts/wit-matrix.sh` runs all 27 pairs with `kv-host` and diffs the result against `matrix-results.tsv`; CI runs it too. A second validation run on a different machine produced an identical file:
+
+```text
+$ ./scripts/wit-matrix.sh
+27 pairs, 6 link
+matrix matches matrix-results.tsv
+```
+
 ## The experiment
 
 A key-value store interface, `acme:kv`. Version 1.0.0:

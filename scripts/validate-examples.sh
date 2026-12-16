@@ -18,6 +18,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+step 'toolchain on PATH'
+# A different Node earlier on PATH (nvm, a distro package, a preinstalled
+# runner Node) silently changes results: Node 22 has no JSPI, so lesson 08's
+# jco async output cannot run there. Fail early instead.
+node_major=$(node -p 'process.versions.node.split(".")[0]')
+echo "node $(node --version) at $(command -v node); jco $(jco --version)"
+if [ "$node_major" -lt 26 ]; then
+  echo "node $(node --version) is first on PATH; the course needs Node 26+ (scripts/setup.sh installs 26.15.0 in /usr/local/bin)" >&2
+  exit 1
+fi
+
 step 'lesson 01: core modules, wasm-bindgen and WASI'
 cd "$ROOT/course/01-rust-and-webassembly/01-webassembly-in-rust-from-zero"
 cargo build --manifest-path add/Cargo.toml --target wasm32-unknown-unknown --release
@@ -163,9 +174,14 @@ cargo build --release -p flow --target wasm32-wasip2
 cp target/wasm32-wasip2/release/flow.wasm flow.wasm
 cargo build --release -p flow-host
 ./target/release/flow-host overlap | tee /tmp/lesson08-overlap.out
-grep -q 'done at 302 ms\|done at 301 ms\|done at 300 ms' /tmp/lesson08-overlap.out
+# Three 300 ms calls overlap: all done well before 600 ms. Exact
+# milliseconds vary with machine load, so check a range, not a value.
+overlap_last=$(sed -n 's/.*done at \([0-9]*\) ms.*/\1/p' /tmp/lesson08-overlap.out | sort -n | tail -1)
+test "$overlap_last" -ge 300
+test "$overlap_last" -lt 450
 ./target/release/flow-host overlap-sync | tee /tmp/lesson08-overlap-sync.out
-grep -q 'done at 901 ms\|done at 900 ms' /tmp/lesson08-overlap-sync.out
+sync_last=$(sed -n 's/.*done at \([0-9]*\) ms.*/\1/p' /tmp/lesson08-overlap-sync.out | sort -n | tail -1)
+test "$sync_last" -ge 900
 ./target/release/flow-host total | grep -q 'total(1..=1000) = 500500'
 ./target/release/flow-host future | grep -q 'future resolved: hello from later'
 ./target/release/flow-host stream | tee /tmp/lesson08-stream.out
@@ -181,6 +197,10 @@ if wasmtime run -S p3=n p3hello.wasm >/tmp/lesson08-p3-off.out 2>&1; then
   exit 1
 fi
 grep -q 'wasi:clocks/monotonic-clock@0.3.0' /tmp/lesson08-p3-off.out
+rm -rf jco-out
+jco transpile flow.wasm -o jco-out --name flow --instantiation async --no-typescript -q
+node scripts/jco-async.mjs jco-out "$(dirname "$(dirname "$(readlink -f "$(command -v jco)")")")/node_modules/@bytecodealliance/preview2-shim" | tee /tmp/lesson08-jco-async.out
+grep -q 'async calls overlapped, sync calls did not' /tmp/lesson08-jco-async.out
 
 step 'lesson 09: WIT versioning and resources'
 cd "$ROOT/course/02-wasmtime-deep-dives/05-wit-api-design"
@@ -198,6 +218,7 @@ if ./target/release/kv-host 1.1.0-enum guest-1.0.0.wasm >/tmp/lesson09-enum.out 
   exit 1
 fi
 grep -q 'wrong type' /tmp/lesson09-enum.out
+./scripts/wit-matrix.sh
 wasm-tools component targets ci-world guest-1.0.0.wasm
 if wasm-tools component targets ci-world-0.2.12 guest-1.0.0.wasm >/tmp/lesson09-targets-exact.out 2>&1; then
   echo 'targets unexpectedly accepted different exact WASI versions' >&2

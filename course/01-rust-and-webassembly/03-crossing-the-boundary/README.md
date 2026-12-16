@@ -305,6 +305,8 @@ cargo build --target wasm32-wasip2 --release
 
 The output is already a component (rustc links with `wasm-component-ld`). Because `std` on this target is built on WASI 0.2, it imports `wasi:cli/*`, `wasi:io/*` and `wasi:clocks` even though `area` never prints. Fine for Wasmtime, which provides them all. This validated build: 109,721 bytes (the lesson's original 96,731-byte figure did not reproduce with these exact tool versions).
 
+**Addition — why your byte count may differ by a few bytes.** A second validation run on another machine built the same source with the same pinned tools and got 109,713 bytes, 8 bytes fewer. The difference is a path: the wasip2 build embeds panic locations from dependencies, and `strings shapes.wasm` shows one under the Cargo home, here `/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wit-bindgen-0.64.1/src/resource.rs`. A longer `$CARGO_HOME` path gives a bigger file, rounded by data-segment alignment: rebuilding here with `RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/home/ubuntu/.cargo"` gave exactly 109,721 bytes, a 50-character prefix gave 109,753, and the 6-character `/cargo` still gave 109,713. If you compare sizes across machines or in CI, remap the prefix to one fixed value with `--remap-path-prefix`. The `wasm32-unknown-unknown` core module (76,220 bytes) and its component (78,646 bytes) matched exactly on both machines.
+
 ### Route 2: core module plus wasm-tools
 
 ```sh

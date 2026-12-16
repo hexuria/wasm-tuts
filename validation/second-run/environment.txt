@@ -1,0 +1,27 @@
+date: 2026-12-14
+os: Ubuntu 24.04.5 LTS
+kernel: 6.18.44-fc-v1607 (Firecracker/KVM guest)
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) Processor @ 2.10GHz
+CPU family:                              6
+Model:                                   207
+Hypervisor vendor:                       KVM
+memory: 15 GiB
+Installed versions:
+rustup: rustup 1.29.3 (edbc831ce 2026-11-02)
+rustc: rustc 1.97.1 (8bab26f4f 2026-07-14)
+cargo: cargo 1.97.1 (c980f4866 2026-06-30)
+rust targets: wasm32-unknown-unknown wasm32-wasip2 x86_64-unknown-linux-gnu 
+node: v26.15.0
+npm: 11.21.3
+jco: 1.43.0
+wasm-bindgen: wasm-bindgen 0.2.130
+wasm-tools: wasm-tools 1.264.0 (9929c14cf 2026-12-02)
+wit-bindgen: wit-bindgen-cli 0.64.1
+wasmtime: wasmtime 51.0.1 (af889753a 2026-12-04)
+wac: wac-cli 0.12.1
+wasm-opt: wasm-opt version 134
+typst: typst 0.15.1 (9dfd3a08)
+wasmtime wizer: present (subcommand of wasmtime 51.0.1; no separate version flag)
+setup.sh wall time (first run): 0m47.877s
+validate-examples.sh wall time (cold caches): 23m36.385s
